@@ -4,22 +4,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>고등학교 진학 가이드</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 /* VOICE: 차분한 입시 안내서, 숫자는 정확하게, 출처는 항상 옆에
-   IDEA: OMR 답안지 - 흰 종이, 붉은 칸선, 검은 마킹
-   PICTURE: 학교별 서울대 실적 막대(수시/정시 마킹)
-   COLOUR and TYPE: 백지 + 먹색, OMR 붉은색, 보조 청회색 / Noto Serif KR + IBM Plex Sans KR
-   LAYOUT: 상단 요약 → 3개 섹션(기본정보·분위기·입학) 순서 */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141416);--ink:light-dark(#18181b,#ececef);--mute:light-dark(#5d5d66,#a4a4ad);--line:light-dark(#f1c9d2,#4a2630);--omr:light-dark(#c8243f,#ff6b81);--sub:light-dark(#2f5d8a,#79a8d6);--panel:light-dark(#fbf3f5,#1d1a1c);--na:light-dark(#b9b9c0,#5a5a62)}
+   IDEA: 네이비 에디토리얼 - 미색 종이 위의 입시 리포트, 굵은 가로줄로 장을 나눔
+   PICTURE: 학교별 서울대 실적 막대(수시 남색 / 정시 금색)
+   COLOUR and TYPE: 미색 + 먹남색, 강조 남색, 보조 금색 / Pretendard 하나(제목 800, 숫자 tabular)
+   LAYOUT: 지역 탭 → 요약(+업데이트) → 섹션 메뉴 → 3개 섹션(기본정보·분위기·입학) → 출처 */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fbfaf7,#0f141b);--card:light-dark(#ffffff,#141b24);--panel:light-dark(#f3efe6,#161d26);
+ --ink:light-dark(#0f1b2d,#e8ebf0);--mute:light-dark(#5f6b7a,#9aa5b3);--line:light-dark(#e4dfd3,#29323d);
+ --acc:light-dark(#1e3a5f,#8fb3e0);--gold:light-dark(#a8701a,#e0b064);--na:light-dark(#c3c8cf,#4a5361);
+ --on-acc:light-dark(#ffffff,#0f141b);--bad:light-dark(#b4232f,#ff8a94);--r:6px;
+ --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
-h1,h2,h3{font-family:"Noto Serif KR",serif;line-height:1.15;text-wrap:balance;margin:0}
-.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans);overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:var(--sans);font-weight:800;letter-spacing:-.025em;line-height:1.2;text-wrap:balance;margin:0}
+h3{font-weight:700;letter-spacing:-.015em}
+.h3{font-size:20px;margin:6px 0 0}
+.band{padding:clamp(32px,5vw,64px) max(5vw,16px)}.wrap{max-width:1180px;margin:auto}
 .scroll{overflow-x:auto}small,.note{color:var(--mute);font-size:13px}
-a{color:var(--sub)}html{scroll-padding-top:72px;scroll-behavior:smooth}
+a{color:var(--acc);text-underline-offset:3px;text-decoration-thickness:1px}html{scroll-padding-top:64px;scroll-behavior:smooth}
+.num,td.n,.kpi b,.row .v{font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
 </style>
@@ -28,21 +36,26 @@ a{color:var(--sub)}html{scroll-padding-top:72px;scroll-behavior:smooth}
 <body>
 
 <style>
-.hero{border-top:6px solid var(--omr);background:repeating-linear-gradient(to bottom,transparent 0 31px,var(--line) 31px 32px)}
-.hero h1{font-size:clamp(30px,5vw,48px);max-width:20ch}
-.lede{max-width:62ch;margin:14px 0 0;font-size:17px}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:24px}
-.kpi{background:var(--bg);border:1px solid var(--line);padding:14px 16px}
-.kpi b{display:block;font:900 clamp(26px,4vw,34px)/1.1 "Noto Serif KR",serif;color:var(--omr)}
-.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px max(5vw,16px);overflow-x:auto}
-.nav a{flex:none;padding:10px 14px;min-height:44px;text-decoration:none;color:var(--ink);font-weight:500;border-radius:4px}
-.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--omr)}
-</style>
-<style>
-.tabs{display:flex;gap:0;padding:0 max(5vw,16px);background:var(--ink);overflow-x:auto}
-.tabs button{flex:none;font:inherit;font-weight:700;min-height:48px;padding:0 20px;border:0;background:none;color:var(--bg);opacity:.65;cursor:pointer;border-bottom:4px solid transparent}
-.tabs button[aria-selected=true]{opacity:1;border-bottom-color:var(--omr)}
-.tabs button:focus-visible{outline:2px solid var(--omr);outline-offset:-2px}
+.tabs{display:flex;align-items:stretch;gap:22px;padding:0 max(5vw,16px);background:var(--bg);border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs::before{content:"고교 진학 가이드";flex:none;align-self:center;font-size:13px;font-weight:700;letter-spacing:.04em;color:var(--gold);margin-right:6px}
+.tabs button{flex:none;font:inherit;font-size:15px;font-weight:500;min-height:48px;padding:0 2px;border:0;background:none;color:var(--mute);cursor:pointer;box-shadow:inset 0 -2px transparent}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -2px var(--acc)}
+.tabs button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+.hero{padding-bottom:clamp(24px,3.5vw,40px)}
+.hero .wrap{border-bottom:2px solid var(--ink);padding-bottom:clamp(22px,3vw,32px)}
+.hero .note{letter-spacing:.01em}
+.hero h1{font-size:clamp(30px,5vw,50px);max-width:20ch;margin-top:8px}
+.lede{max-width:62ch;margin:16px 0 0;font-size:17px;color:var(--ink)}
+.lede b,.lede strong{color:var(--acc)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-top:28px;border-top:1px solid var(--line);overflow:hidden}
+.kpi{padding:14px 16px 6px 18px;margin-left:-1px;border-left:1px solid var(--line);font-size:14px;color:var(--mute)}
+.kpi b{display:block;font-size:clamp(26px,4vw,36px);font-weight:800;line-height:1.15;letter-spacing:-.03em;color:var(--acc);margin-bottom:2px}
+.nav{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;gap:2px;padding:4px max(5vw,16px);overflow-x:auto}
+.nav a{flex:none;display:flex;align-items:center;padding:0 12px;min-height:44px;text-decoration:none;color:var(--mute);font-size:14.5px;font-weight:600;border-radius:999px}
+.nav a b{color:var(--gold);font-weight:700;margin-right:6px;font-variant-numeric:tabular-nums}
+.nav a:hover,.nav a:focus-visible{color:var(--ink);background:var(--panel);outline:none}
+.nav a:focus-visible{box-shadow:0 0 0 2px var(--acc)}
 </style>
 <div class="tabs" role="tablist" aria-label="지역" id="tabs"></div>
 <header class="band hero"><div class="wrap">
@@ -50,25 +63,28 @@ a{color:var(--sub)}html{scroll-padding-top:72px;scroll-behavior:smooth}
   <h1 id="h1"></h1>
   <p class="lede" id="lede"></p>
   <div class="kpis" id="kpis"></div>
-</div></header>
+</div>
 
 <style>
-.upd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px max(5vw,16px);background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
-.upd button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--omr);color:#fff;cursor:pointer}
+.upd{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;max-width:1180px;margin:14px auto 0;font-size:13.5px;color:var(--mute)}
+.upd b{color:var(--ink);font-weight:600}
+.upd button{font:inherit;font-weight:600;min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--acc);cursor:pointer;margin-left:auto}
+.upd button:hover{border-color:var(--acc)}
 .upd button:disabled{opacity:.6;cursor:wait}
-.upd .st{color:var(--mute)}.upd .bad{color:var(--omr);font-weight:500}
-dialog{border:1px solid var(--line);border-radius:10px;max-width:min(520px,92vw);background:var(--bg);color:var(--ink);padding:20px}
-dialog::backdrop{background:#0006}
-dialog input[type=password]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin:8px 0}
+.upd .bad,.bad{color:var(--bad);font-weight:600}
+dialog{border:1px solid var(--line);border-radius:12px;max-width:min(520px,92vw);background:var(--card);color:var(--ink);padding:22px}
+dialog::backdrop{background:#0f1b2d66}
+dialog input[type=password]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--bg);color:var(--ink);margin:8px 0}
 dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
-dialog .acts button{font:inherit;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
-dialog .acts button.go{background:var(--omr);border-color:var(--omr);color:#fff}
+dialog .acts button{font:inherit;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+dialog .acts button.go{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
 </style>
 <div class="upd" role="region" aria-label="데이터 업데이트">
-  <span>기본정보(NEIS) 갱신: <b id="gen">불러오는 중…</b></span>
+  <span>기본정보(NEIS) 갱신 <b id="gen">불러오는 중…</b></span>
   <span class="st" id="ust"></span>
   <button id="ubtn" type="button">업데이트</button>
 </div>
+</header>
 <dialog id="tokdlg">
   <h3 style="font-size:19px">업데이트 실행 권한</h3>
   <p style="font-size:14px">버튼을 누르면 GitHub Actions의 <b>research_high-school</b> 작업을 실행해 NEIS 오픈 API에서 학교 정보를 다시 받아옵니다. 실행하려면 GitHub 토큰이 필요합니다(Fine-grained 토큰, 저장소 reports, 권한 <b>Actions: Read and write</b>).</p>
@@ -77,36 +93,44 @@ dialog .acts button.go{background:var(--omr);border-color:var(--omr);color:#fff}
   <p class="note">토큰은 이 기기 브라우저에만 남고 페이지나 저장소에는 올라가지 않습니다. 토큰 없이 하려면 <a id="actlink" href="#">Actions 화면</a>에서 Run workflow를 누르세요.</p>
   <div class="acts"><button type="button" id="tokdel">저장된 토큰 지우기</button><button type="button" id="tokno">취소</button><button type="button" class="go" id="tokgo">실행</button></div>
 </dialog>
-<nav class="nav" aria-label="섹션" id="secnav"><a href="#basic">1 · 기본 정보·진학 실적</a><a href="#climate">2 · 분위기·입시 성향</a><a href="#admission">3 · 입학 일정·방법</a><a href="#sources">출처</a></nav>
+<nav class="nav" aria-label="섹션" id="secnav"><a href="#basic"><b>01</b>기본 정보·진학 실적</a><a href="#climate"><b>02</b>분위기·입시 성향</a><a href="#admission"><b>03</b>입학 일정·방법</a><a href="#sources">출처</a></nav>
 
 <style>
-.sec h2{font-size:clamp(26px,3.6vw,36px);margin-bottom:6px}
-.sec h2 span{color:var(--omr)}
-.chart{margin:22px 0 10px;border:1px solid var(--line);padding:16px}
-.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:10px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
-.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 9.5em;gap:10px;align-items:center;padding:5px 0}
-.track{display:flex;gap:2px;height:20px}
-.seg{height:100%;border-radius:0 4px 4px 0}.seg:not(:last-child){border-radius:0}
-.s1{background:var(--omr)}.s2{background:var(--sub)}.s3{background:var(--na)}
+.sec>.wrap{border-top:2px solid var(--ink);padding-top:14px}
+.eyebrow{margin:0 0 6px;font-size:13px;font-weight:700;letter-spacing:.08em;color:var(--gold);font-variant-numeric:tabular-nums}
+.sec h2{font-size:clamp(26px,3.6vw,38px);margin-bottom:8px}
+.sec h2+.note{max-width:75ch}
+.chart{margin:24px 0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:18px 20px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-bottom:12px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 9.5em;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row>b{font-weight:600}
+.track{display:flex;gap:2px;height:14px}
+.seg{height:100%;border-radius:0 3px 3px 0}.seg:not(:last-child){border-radius:0}
+.s1{background:var(--acc)}.s2{background:var(--gold)}.s3{background:var(--na)}
 .row .v{font-size:13px;color:var(--mute);white-space:nowrap}.row .v b{color:var(--ink)}
-.filters{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px}
-.filters button,.filters select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
-.filters button[aria-pressed=true]{background:var(--omr);border-color:var(--omr);color:#fff}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 12px}
+.filters button,.filters select{font:inherit;font-size:14.5px;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer}
+.filters button:hover{border-color:var(--acc)}
+.filters button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
 table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-weight:500;color:var(--mute);white-space:nowrap}
-td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:var(--panel);margin:2px 2px 0 0;white-space:nowrap}
-.warn{border-left:3px solid var(--omr);background:var(--panel);padding:10px 14px;margin-top:14px;font-size:14px}
+thead th{border-bottom:2px solid var(--ink)}
+th,td{padding:10px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:12.5px;font-weight:600;color:var(--mute);white-space:nowrap;letter-spacing:.01em}
+tbody tr:hover{background:var(--panel)}
+td.n{text-align:right;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;font-weight:500;padding:1px 8px;border-radius:999px;background:var(--panel);color:var(--mute);margin:2px 2px 0 0;white-space:nowrap}
+.warn{border-left:3px solid var(--gold);background:var(--panel);padding:12px 16px;margin-top:16px;font-size:14px}
 </style>
 <section class="band sec" id="basic"><div class="wrap">
-  <h2><span>1</span> 기본 정보와 진학 실적</h2>
+  <p class="eyebrow">01 · BASIC</p>
+  <h2>기본 정보와 진학 실적</h2>
   <p class="note">학생·교사 수와 진학률은 학교알리미 공시를 옮긴 리치고 자료이고, 서울대·의약학 실적은 국정감사 자료와 언론 보도입니다. 연도와 기준(합격/등록)이 학교마다 다르니 표의 표기를 함께 보세요.</p>
 
   <div class="chart" role="figure" aria-labelledby="c1t">
     <h3 id="c1t" style="font-size:19px"></h3>
-    <p class="note" id="c1n" style="margin:4px 0 10px"></p>
+    <p class="note" id="c1n" style="margin:4px 0 12px"></p>
     <div class="legend"><span><i class="s1"></i>수시</span><span><i class="s2"></i>정시</span><span><i class="s3"></i>구분 미공개</span></div>
     <div id="snu"></div>
   </div>
@@ -120,41 +144,47 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 </div></section>
 
 <style>
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:20px}
-.card{border:1px solid var(--line);padding:16px 18px;background:var(--bg)}
-.card h3{font-size:20px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
-.card h3 small{font-family:"IBM Plex Sans KR";font-weight:500}
-.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:13px;margin-top:10px}
-.meter .t{height:8px;background:var(--panel);border-radius:4px}.meter .t i{display:block;height:100%;background:var(--omr);border-radius:4px}
-.card ul{padding-left:18px;margin:10px 0 0;font-size:14.5px}.card li{margin:4px 0}
-.style{font-weight:700;color:var(--sub)}
-.trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
-.trend div{background:var(--panel);padding:14px 16px;font-size:15px}
+#climate{background:var(--panel)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:22px}
+.card{border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;background:var(--card)}
+.card h3{font-size:19px;display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.card h3 small{font-family:var(--sans);font-weight:500;letter-spacing:0}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:13px;color:var(--mute);margin-top:12px}
+.meter b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums}
+.meter .t{height:6px;background:var(--panel);border-radius:3px}.meter .t i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.card ul{padding-left:18px;margin:10px 0 0;font-size:14.5px}.card li{margin:5px 0}.card li::marker{color:var(--gold)}
+.style{font-weight:700;color:var(--gold);font-size:14px;margin-top:10px}
+.trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:18px}
+.trend div{background:var(--card);border-top:2px solid var(--acc);padding:14px 16px;font-size:15px}
+.trend div b{color:var(--acc)}
 </style>
-<section class="band sec" id="climate" style="background:var(--panel)"><div class="wrap">
-  <h2><span>2</span> 면학 분위기와 입시 성향</h2>
+<section class="band sec" id="climate"><div class="wrap">
+  <p class="eyebrow">02 · CLIMATE</p>
+  <h2>면학 분위기와 입시 성향</h2>
   <p class="note" id="rnote"></p>
   <div class="trend" id="trend"></div>
   <div class="cards" id="cards"></div>
 </div></section>
 
 <style>
-.tl{list-style:none;padding:0;margin:20px 0 0;border-left:2px solid var(--omr)}
-.tl li{position:relative;padding:0 0 18px 22px}
-.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--omr)}
-.tl li.now::before{background:var(--omr)}
-.tl time{display:block;font:700 18px/1.3 "Noto Serif KR",serif;white-space:nowrap}
+.tl{list-style:none;padding:0;margin:20px 0 0;border-left:2px solid var(--line)}
+.tl li{position:relative;padding:0 0 20px 22px}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--acc)}
+.tl li.now::before{background:var(--gold);border-color:var(--gold)}
+.tl li.now time{color:var(--gold)}
+.tl time{display:block;font-size:17px;font-weight:700;line-height:1.3;white-space:nowrap;font-variant-numeric:tabular-nums}
 .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:16px}
-.step{border:1px solid var(--line);padding:14px 16px}
-.step b.big{display:block;font:900 30px/1 "Noto Serif KR",serif;color:var(--omr);margin-bottom:6px}
-.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
-.check li{margin:6px 0}
+.step{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:16px 18px}
+.step b.big{display:block;font-size:30px;font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--acc);margin-bottom:8px;font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px}
+.check{padding-left:20px}.check li{margin:7px 0}.check li::marker{color:var(--gold)}
 </style>
 <section class="band sec" id="admission"><div class="wrap">
-  <h2><span>3</span> 입학 일정과 지원 방법</h2>
+  <p class="eyebrow">03 · ADMISSION</p>
+  <h2>입학 일정과 지원 방법</h2>
   <div class="cols">
     <div>
-      <h3 style="font-size:21px;margin-top:10px">2027학년도 (현 중3) 일정</h3>
+      <h3 class="h3" style="margin-top:14px">2027학년도 (현 중3) 일정</h3>
       <ol class="tl">
         <li class="now"><time>12월 3일(목)~7일(월)</time>교육감 선발 후기 일반고 원서 접수. 양정고(광역자사고)·외고·국제고 원서도 같은 기간에 받습니다.</li>
         <li><time>12월 24일(목)</time>자사고·외고·국제고 합격자 발표(학교에 따라 12월 30일).</li>
@@ -165,7 +195,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       <p class="note">현 중2(2028학년도 입학)는 예년 흐름대로라면 2027년 12월 초에 원서를 냅니다. 확정 일정은 2027년 봄 서울시교육청 '고등학교 입학전형 기본계획'에서 공고됩니다.</p>
     </div>
     <div>
-      <h3 style="font-size:21px;margin-top:10px">일반고는 3단계로 배정됩니다</h3>
+      <h3 class="h3" style="margin-top:14px">일반고는 3단계로 배정됩니다</h3>
       <div class="steps">
         <div class="step"><b class="big">20%</b><b>1단계 · 서울 전체</b><br>서울 어느 학교든 2곳을 골라 지원하면, 학교별 정원의 20%를 추첨으로 배정합니다.</div>
         <div class="step"><b class="big">40%</b><b>2단계 · 거주 학교군</b><br>사는 곳의 일반학교군에서 2곳을 골라 지원하면, 정원의 40%를 추첨으로 배정합니다.</div>
@@ -174,28 +204,30 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
       <p class="note">배정 기준 주소는 원서 접수일의 주소입니다. 성적으로는 정원만큼 배정대상자만 고르고, 남녀 구분 없이 선발합니다.</p>
     </div>
   </div>
-  <div class="cols" style="margin-top:26px">
+  <div class="cols" style="margin-top:30px">
     <div>
-      <h3 style="font-size:21px" id="jsT"></h3>
+      <h3 class="h3" id="jsT"></h3>
       <ul class="check" id="jsL"></ul>
     </div>
     <div>
-      <h3 style="font-size:21px">2027학년도부터 달라지는 점과 체크리스트</h3>
+      <h3 class="h3">2027학년도부터 달라지는 점과 체크리스트</h3>
       <ul class="check" id="ckL"></ul>
     </div>
   </div>
 
-  <h3 style="font-size:21px;margin-top:30px">학교별 학사일정 (NEIS, 앞으로 90일)</h3>
+  <h3 class="h3" style="margin-top:34px">학교별 학사일정 (NEIS, 앞으로 90일)</h3>
   <p class="note">업데이트 버튼으로 NEIS에서 받아온 일정입니다. 학교 설명회는 보통 학교 홈페이지 공지로 따로 나옵니다.</p>
   <div id="sched" class="cards"></div>
   <div id="others"></div>
 </div></section>
 
 <style>
-#sources{background:var(--panel);font-size:14px}#sources ul{padding-left:18px}#sources li{margin:4px 0}
+#sources{background:var(--panel);font-size:14px;border-top:1px solid var(--line)}#sources ul{padding-left:18px}#sources li{margin:5px 0}
+#sources h2{font-size:20px;margin-bottom:6px}
 </style>
 <footer class="band" id="sources"><div class="wrap">
-  <h2 style="font-size:22px">출처와 데이터 기준</h2>
+  <p class="eyebrow">SOURCES</p>
+  <h2>출처와 데이터 기준</h2>
   <ul>
     <li>주소·전화·홈페이지·남녀 구분·학급 수·학사일정: <a href="https://open.neis.go.kr">NEIS 교육정보 개방 포털</a> 오픈 API(업데이트 버튼으로 갱신)</li>
     <li>학교 규모·진학률: <a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EC%96%91%EC%B2%9C%EA%B5%AC">리치고 양천구 고등학교</a>(학교알리미 공시 재가공), <a href="https://www.schoolinfo.go.kr">학교알리미</a></li>
@@ -207,7 +239,6 @@ td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
   </ul>
   <p class="note">학교 홍보 자료나 언론 보도는 합격자 수(중복 합격 포함)와 등록자 수를 섞어 쓰는 경우가 많습니다. 숫자가 다르게 보이면 표에 적힌 기준을 확인하세요. 이 페이지는 정보 제공용이며, 최종 판단은 학교와 교육청 공식 자료로 해 주세요.</p>
 </div></footer>
-
 
 <script>
 {

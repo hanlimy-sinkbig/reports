@@ -15,7 +15,7 @@
 :root{color-scheme:light dark;
  --bg:light-dark(#fbfaf7,#0f141b);--card:light-dark(#ffffff,#141b24);--panel:light-dark(#f3efe6,#161d26);
  --ink:light-dark(#0f1b2d,#e8ebf0);--mute:light-dark(#5f6b7a,#9aa5b3);--line:light-dark(#e4dfd3,#29323d);
- --acc:light-dark(#1e3a5f,#8fb3e0);--gold:light-dark(#a8701a,#e0b064);--na:light-dark(#c3c8cf,#4a5361);
+ --acc:light-dark(#1e3a5f,#8fb3e0);--gold:light-dark(#a8701a,#e0b064);--na:light-dark(#c3c8cf,#4a5361);--c3:light-dark(#6f9bc4,#4f7aa3);
  --on-acc:light-dark(#ffffff,#0f141b);--bad:light-dark(#b4232f,#ff8a94);--r:6px;
  --sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -103,13 +103,18 @@ dialog .acts button.go{background:var(--acc);border-color:var(--acc);color:var(-
 .chart{margin:24px 0 10px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:18px 20px}
 .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--mute);margin-bottom:12px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:0}
-.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 9.5em;gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
-.row:first-child{border-top:0}
-.row>b{font-weight:600}
-.track{display:flex;gap:2px;height:14px}
+.track{display:flex;gap:2px;height:11px;align-items:stretch}
 .seg{height:100%;border-radius:0 3px 3px 0}.seg:not(:last-child){border-radius:0}
-.s1{background:var(--acc)}.s2{background:var(--gold)}.s3{background:var(--na)}
-.row .v{font-size:13px;color:var(--mute);white-space:nowrap}.row .v b{color:var(--ink)}
+.s1{background:var(--acc)}.s2{background:var(--gold)}.s3{background:var(--na)}.s4{background:var(--c3)}
+.legend{gap:6px 18px}.legend .g{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.legend .g>b{color:var(--ink);font-weight:600}
+.school{display:grid;grid-template-columns:7em minmax(0,1fr);gap:3px 14px;padding:10px 0;border-top:1px solid var(--line)}
+.school:first-child{border-top:0}
+.school>b{grid-row:span 3;font-weight:600;padding-top:1px}
+.ln{display:grid;grid-template-columns:4.4em minmax(0,1fr) 8.5em;gap:8px;align-items:center;font-size:12.5px;line-height:1.35}
+.ln .k{color:var(--mute)}.ln .v{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}.ln .v b{color:var(--ink)}
+.ln .none{font-size:12px;color:var(--na)}
+@media(max-width:600px){.school{grid-template-columns:minmax(0,1fr)}.school>b{grid-row:auto;font-size:15px;margin-bottom:2px}.ln{grid-template-columns:4.2em minmax(0,1fr) auto}}
+.mj{white-space:nowrap;font-variant-numeric:tabular-nums}.mj b{font-weight:600}
 .filters{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 12px}
 .filters button,.filters select{font:inherit;font-size:14.5px;min-height:40px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;cursor:pointer}
 .filters button:hover{border-color:var(--acc)}
@@ -131,15 +136,15 @@ td.n{text-align:right;white-space:nowrap}
   <div class="chart" role="figure" aria-labelledby="c1t">
     <h3 id="c1t" style="font-size:19px"></h3>
     <p class="note" id="c1n" style="margin:4px 0 12px"></p>
-    <div class="legend"><span><i class="s1"></i>수시</span><span><i class="s2"></i>정시</span><span><i class="s3"></i>구분 미공개</span></div>
+    <div class="legend" id="leg"></div>
     <div id="snu"></div>
   </div>
 
   <div class="filters" role="group" aria-label="학교 필터">
     <button data-f="all" aria-pressed="true">전체</button><button data-f="남">남고</button><button data-f="여">여고</button><button data-f="공학">남녀공학</button><button data-f="공립">공립</button>
-    <select id="sort" aria-label="정렬"><option value="univ">4년제 진학률순</option><option value="stu">학생 수순</option><option value="ratio">교사당 학생 수 적은순</option><option value="name">이름순</option></select>
+    <select id="sort" aria-label="정렬"><option value="univ">4년제 진학률순</option><option value="stu">학생 수순</option><option value="yk">연·고 합격 많은순</option><option value="ratio">교사당 학생 수 적은순</option><option value="name">이름순</option></select>
   </div>
-  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>학교</th><th>유형·설립</th><th>성별</th><th>위치·연락처</th><th>학생</th><th>학급</th><th>교사</th><th>교사당 학생</th><th>4년제 진학</th><th>전문대</th><th>서울대(최근 공개)</th><th>의·치·한·약(2026 합격)</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>학교</th><th>유형·설립</th><th>성별</th><th>위치·연락처</th><th>학생</th><th>학급</th><th>교사</th><th>교사당 학생</th><th>4년제 진학</th><th>전문대</th><th>서울대(최근 공개)</th><th>연·고 / 성·서·한(학교 공개)</th><th>의·치·한·약(2026 합격)</th></tr></thead><tbody></tbody></table></div>
   <div class="warn" id="warn"></div>
 </div></section>
 
@@ -234,6 +239,7 @@ td.n{text-align:right;white-space:nowrap}
     <li>2024학년도 학생 수 교차 확인: <a href="https://www.localnaeil.com/News/View/651956">지역내일 「2024학년도 양천구 초·중·고 학생 수」</a></li>
     <li>서울대·의약학 실적: 국정감사 자료와 언론 보도를 모은 리치고 학교별 페이지. 양천고 재학생 기준 실적은 <a href="https://www.infogoodman.com/2026/03/2026-yangcheon-highschool-college-admission-results.html">인포굿맨 정리</a></li>
     <li>잠원동 탭: <a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EC%84%9C%EC%B4%88%EA%B5%AC">리치고 서초구</a>·<a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EA%B0%95%EB%82%A8%EA%B5%AC">강남구 고등학교</a>(학교알리미 2026.3 기준 재가공), 학교별 페이지의 서울대·의약학 실적, <a href="https://www.localnaeil.com/News/View/654962">지역내일 세화고 소개</a></li>
+    <li>연·고·성·서·한·KAIST 실적: 학교가 공개한 합격 건수를 옮긴 <a href="https://www.infogoodman.com/2026/03/gangseo-high-school-2026-admission-results-analysis.html">인포굿맨 강서고</a>·<a href="https://www.infogoodman.com/2026/03/mokdong-highschool-admission-results-2026-analysis.html">목동고</a>·<a href="https://www.infogoodman.com/2026/03/2026-yangcheon-highschool-college-admission-results.html">양천고</a> 정리, 지역내일 「<a href="https://www.localnaeil.com/News/View/654957">2027 고교 선택</a>」(2026.10)·「<a href="https://www.localnaeil.com/News/View/654346">2026 강남서초 학교 탐방</a>」 시리즈. 공식 공시가 아니며 대부분 중복 합격·졸업생 포함입니다.</li>
     <li>이용자 평가·주소: <a href="https://academy.prompie.com/schools/high-school/list/by-region/city15/">오늘학교 아카데미</a></li>
     <li>고입 일정·제도: <a href="https://www.sen.go.kr/user/bbs/BD_selectBbsList.do?q_bbsSn=1068">서울시교육청 고입자료실</a>, <a href="https://www.kyobit.com/news/articleView.html?idxno=5127">교육을 비추다(2027 고입전형)</a>, <a href="https://www.veritas-a.com/news/articleView.html?idxno=639901">베리타스알파 고입캘린더</a>, <a href="https://www.localnaeil.com/News/View/653692">지역내일 후기고 FAQ</a></li>
   </ul>
@@ -255,19 +261,39 @@ const sexTxt=x=>x==='공학'?'남녀공학':x==='남'?'남고':'여고';
 const pub=s=>(N[s.neis]?.fond_sc||s.est).startsWith('공립');
 const clsOf=s=>N[s.neis]?.classes?.total??s.cls;
 
-function chart(){const cs=S.filter(s=>s.snu).sort((a,b)=>b.snu.t-a.snu.t),mx=Math.max(...cs.map(s=>s.snu.t));
- $('snu').innerHTML=cs.map(s=>{const u=s.snu,rest=u.t-u.s-u.j,w=v=>(v/mx*100).toFixed(1)+'%';
- const tip=`${s.n} ${u.y}: 총 ${u.t}명`+(u.s+u.j?` (수시 ${u.s}, 정시 ${u.j})`:'')+` · ${u.b}`;
- return `<div class="row" title="${esc(tip)}"><b>${esc(s.n)}</b><div class="track">${u.s?`<span class="seg s1" style="width:${w(u.s)}"></span>`:''}${u.j?`<span class="seg s2" style="width:${w(u.j)}"></span>`:''}${rest>0?`<span class="seg s3" style="width:${w(rest)}"></span>`:''}</div><span class="v"><b>${u.t}명</b> · ${esc(u.y)}</span></div>`}).join('')}
+const MJ={yk:[['연','s1','연세대'],['고','s2','고려대']],ssh:[['성','s1','성균관대'],['서강','s2','서강대'],['한','s4','한양대']]};
+const mjSum=(s,m)=>s.major?MJ[m].reduce((a,[k])=>a+(s.major.u[k]||0),0):0;
+const mjHas=(s,m)=>!!s.major&&MJ[m].some(([k])=>s.major.u[k]!=null);
+function chart(){
+ $('c1t').textContent='학교별 합격 실적: 서울대 · 연고 · 성서한';
+ const nx=S.filter(s=>!(s.snu||mjHas(s,'yk')||mjHas(s,'ssh'))).map(s=>s.n);
+ $('c1n').textContent=RG.chartNote+(nx.length?` 세 항목 모두 공개 자료가 없는 ${nx.join('·')}는 제외.`:'')+' 연·고와 성·서·한은 학교가 공개한 합격 건수(대부분 중복·졸업생 포함)이고, 막대 길이는 항목마다 따로 맞췄습니다.';
+ $('leg').innerHTML='<span class="g"><b>서울대</b><span><i class="s1"></i>수시</span><span><i class="s2"></i>정시</span><span><i class="s3"></i>구분 미공개</span></span>'+
+  Object.entries({yk:'연·고',ssh:'성·서·한'}).map(([m,t])=>`<span class="g"><b>${t}</b>${MJ[m].map(([,c,l])=>`<span><i class="${c}"></i>${l}</span>`).join('')}</span>`).join('');
+ const cs=S.filter(s=>s.snu||mjHas(s,'yk')||mjHas(s,'ssh')).sort((a,b)=>(b.snu?.t??-1)-(a.snu?.t??-1)||mjSum(b,'yk')-mjSum(a,'yk'));
+ const mxS=Math.max(1,...cs.map(s=>s.snu?.t||0)),mx={yk:Math.max(1,...cs.map(s=>mjSum(s,'yk'))),ssh:Math.max(1,...cs.map(s=>mjSum(s,'ssh')))};
+ const none='<span class="none">공개 자료 없음</span>';
+ const snuLn=s=>{const u=s.snu;if(!u)return `<div class="ln"><span class="k">서울대</span>${none}<span></span></div>`;
+  const rest=u.t-u.s-u.j,w=v=>(v/mxS*100).toFixed(1)+'%',tip=`${s.n} 서울대 ${u.y}: 총 ${u.t}명`+(u.s+u.j?` (수시 ${u.s}, 정시 ${u.j})`:'')+` · ${u.b}`;
+  return `<div class="ln" title="${esc(tip)}"><span class="k">서울대</span><div class="track">${u.s?`<span class="seg s1" style="width:${w(u.s)}"></span>`:''}${u.j?`<span class="seg s2" style="width:${w(u.j)}"></span>`:''}${rest>0?`<span class="seg s3" style="width:${w(rest)}"></span>`:''}</div><span class="v"><b>${u.t}명</b> · ${esc(u.y)}</span></div>`};
+ const mjLn=(s,m,lab)=>{if(!mjHas(s,m))return `<div class="ln"><span class="k">${lab}</span>${none}<span></span></div>`;
+  const ks=MJ[m],u=s.major.u,w=v=>(v/mx[m]*100).toFixed(1)+'%',miss=ks.some(([k])=>u[k]==null);
+  const tip=`${s.n} ${lab} ${s.major.y}: `+ks.map(([k,,l])=>`${l} ${u[k]??'미공개'}`).join(', ')+` · ${s.major.b}`;
+  return `<div class="ln" title="${esc(tip)}"><span class="k">${lab}</span><div class="track">${ks.map(([k,c])=>u[k]?`<span class="seg ${c}" style="width:${w(u[k])}"></span>`:'').join('')}</div><span class="v"><b>${mjSum(s,m)}건</b> · ${esc(s.major.y)}${miss?'*':''}</span></div>`};
+ $('snu').innerHTML=cs.map(s=>`<div class="school"><b>${esc(s.n)}</b>${snuLn(s)}${mjLn(s,'yk','연·고')}${mjLn(s,'ssh','성·서·한')}</div>`).join('')+
+  (cs.some(s=>['yk','ssh'].some(m=>mjHas(s,m)&&MJ[m].some(([k])=>s.major.u[k]==null)))?'<p class="note" style="margin:8px 0 0">* 일부 대학 미공개: 막대와 합계에는 공개된 대학만 들어갔습니다. 자세한 내용은 아래 표를 보세요.</p>':'')}
 
+function mjCell(s){const m=s.major;if(!m)return '<small>공개 자료 없음</small>';const u=m.u,f=(k,l)=>u[k]!=null?`${l} <b>${u[k]}</b>`:null;
+ const l1=[f('연','연'),f('고','고')].filter(Boolean),l2=[f('성','성'),f('서강','서강'),f('한','한')].filter(Boolean),l3=[f('KAIST','KAIST'),f('POSTECH','포스텍')].filter(Boolean);
+ return `${l1.length?`<span class="mj">${l1.join(' · ')}</span>`:''}${l2.length?`${l1.length?'<br>':''}<span class="mj">${l2.join(' · ')}</span>`:''}${l3.length?`<br><span class="mj">${l3.join(' · ')}</span>`:''}${l1.length+l2.length+l3.length?'<br>':''}<small>${esc(m.y)} · ${esc(m.b)}${m.note?` · ${esc(m.note)}`:''}</small>`}
 function table(){const k=$('sort').value,tb=document.querySelector('#tbl tbody');
  let r=S.filter(s=>F==='all'||(F==='공립'?pub(s):sexOf(s)===F));
- const key={univ:s=>-s.u4,stu:s=>-s.stu,ratio:s=>s.stu/s.tch,name:s=>s.n};
+ const key={univ:s=>-s.u4,yk:s=>-mjSum(s,'yk'),stu:s=>-s.stu,ratio:s=>s.stu/s.tch,name:s=>s.n};
  r.sort((a,b)=>{const x=key[k](a),y=key[k](b);return typeof x==='string'?x.localeCompare(y,'ko'):x-y});
  tb.innerHTML=r.map(s=>{const n=N[s.neis]||{},c=n.classes;
   const name=n.homepage?`<a href="${esc(n.homepage)}">${esc(s.n)}</a>`:esc(s.n);
   const sexNote=n.coedu&&sexOf(s)!==s.sex?'<br><small>NEIS 기준 (공시와 다름)</small>':'';
-  return `<tr><td><b>${name}</b></td><td>${esc(s.type)}<br><small>${esc(n.fond_sc?`${n.fond_sc} · 개교 ${n.opened||s.est.slice(3)}`:s.est)}</small></td><td>${sexTxt(sexOf(s))}${sexNote}</td><td>${esc(s.dong)}${s.area?` <span class="tag">${esc(s.area)}</span>`:''}<br><small>${esc(n.addr||s.addr)}${n.tel?`<br>${esc(n.tel)}`:''}</small></td><td class="n">${s.stu.toLocaleString()}</td><td class="n">${clsOf(s)}${c?`<br><small>${esc(Object.entries(c.by_grade).map(([g,v])=>g+'학년 '+v).join(' · '))}</small>`:''}</td><td class="n">${s.tch}</td><td class="n">${(s.stu/s.tch).toFixed(1)}</td><td class="n">${s.u4}%</td><td class="n">${s.jc}%</td><td>${s.snu?`<b>${s.snu.t}명</b> (${esc(s.snu.y)})<br><small>${s.snu.s+s.snu.j?`수시 ${s.snu.s} · 정시 ${s.snu.j} · `:''}${esc(s.snu.b)}</small>`:'<small>공개 자료 없음</small>'}${s.snuH?`<br><small>${esc(s.snuH)}</small>`:''}</td><td><small>${esc(s.med)}</small></td></tr>`}).join('')}
+  return `<tr><td><b>${name}</b></td><td>${esc(s.type)}<br><small>${esc(n.fond_sc?`${n.fond_sc} · 개교 ${n.opened||s.est.slice(3)}`:s.est)}</small></td><td>${sexTxt(sexOf(s))}${sexNote}</td><td>${esc(s.dong)}${s.area?` <span class="tag">${esc(s.area)}</span>`:''}<br><small>${esc(n.addr||s.addr)}${n.tel?`<br>${esc(n.tel)}`:''}</small></td><td class="n">${s.stu.toLocaleString()}</td><td class="n">${clsOf(s)}${c?`<br><small>${esc(Object.entries(c.by_grade).map(([g,v])=>g+'학년 '+v).join(' · '))}</small>`:''}</td><td class="n">${s.tch}</td><td class="n">${(s.stu/s.tch).toFixed(1)}</td><td class="n">${s.u4}%</td><td class="n">${s.jc}%</td><td>${s.snu?`<b>${s.snu.t}명</b> (${esc(s.snu.y)})<br><small>${s.snu.s+s.snu.j?`수시 ${s.snu.s} · 정시 ${s.snu.j} · `:''}${esc(s.snu.b)}</small>`:'<small>공개 자료 없음</small>'}${s.snuH?`<br><small>${esc(s.snuH)}</small>`:''}</td><td>${mjCell(s)}</td><td><small>${esc(s.med)}</small></td></tr>`}).join('')}
 
 function cards(){$('cards').innerHTML=S.map(s=>`<article class="card"><h3>${esc(s.n)}<small class="tag">${sexTxt(sexOf(s))} · ${esc(s.type)}</small></h3>
  <div class="style">${esc(s.style)}</div>
@@ -282,7 +308,7 @@ function sched(){const has=S.some(s=>N[s.neis]?.schedule);
 
 function region(){$('h1').textContent=RG.title;$('lede').innerHTML=RG.lede;
  $('kpis').innerHTML=RG.kpis.map(([b,t])=>`<div class="kpi"><b>${esc(b)}</b>${esc(t)}</div>`).join('');
- $('c1t').textContent=RG.chartTitle;$('c1n').textContent=RG.chartNote;$('warn').innerHTML=RG.warn;$('rnote').textContent=RG.rateNote;
+ $('warn').innerHTML=RG.warn;$('rnote').textContent=RG.rateNote;
  $('trend').innerHTML=RG.trends.map(([t,b])=>`<div><b>${esc(t)}</b><br>${esc(b)}</div>`).join('');
  $('jsT').textContent=RG.jasagoTitle;$('jsL').innerHTML=RG.jasago.map(x=>`<li>${x}</li>`).join('');$('ckL').innerHTML=RG.checklist.map(x=>`<li>${x}</li>`).join('');
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===RG.id));

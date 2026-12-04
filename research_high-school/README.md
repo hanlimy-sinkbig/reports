@@ -14,6 +14,13 @@
 | 연·고·성·서·한·KAIST 합격 건수 (`schools[].major`: y·b(기준)·src·u{연,고,서강,성,한,KAIST,POSTECH}·note) | `web/curated.json` | 학교·언론 공개 자료를 손으로 옮김. 없는 학교는 `major` 생략 → '공개 자료 없음' |
 | 학교알리미 공시 원본(선택) | `raw_schoolinfo/apiType_*.json` | `SCHOOLINFO_API_KEY` 가 있으면 저장만 함 |
 
+## 자사고·특목고 경쟁률 (competition.py)
+- 업데이트 버튼 때 서울교육소식 보도자료(enews.sen.go.kr)에서 「NNNN학년도 … 자기주도학습전형 원서접수 현황」 최신 글을 찾아 첨부 HWP/HWPX의 '최근 3개 학년도 자사고 원서접수 현황' 표를 읽음 → `competition.json`
+- 대상: `curated.json` 에서 type 에 자사고·외고·국제고·과학고가 들어간 학교. 일반전형(남/여 구분 학교는 따로)·사회통합전형의 모집정원·지원자, 지원율은 지원자÷정원으로 계산
+- HWP 해석은 워크플로에서 `pip install pyhwp`(실패해도 다른 수집은 계속)
+- 실패하면 지난 `competition.json` 유지, 무엇을 봤는지는 gh-pages `research_high-school/raw_comp/`(목록·글 HTML, 첨부 원본, diag.json)에 남음 → 사이트 구조가 바뀌면 이걸 보고 고침
+- 교육청 발표는 매년 12월 원서 접수 마감 당일~다음 날
+
 ## 업데이트 버튼 동작
 1. 버튼 → GitHub API로 `research_high-school` 워크플로 실행 (`workflow_dispatch`)
 2. 실행이 끝날 때까지 10초마다 확인 → gh-pages 반영 후 새 `schools.json` 을 다시 읽어 화면 갱신

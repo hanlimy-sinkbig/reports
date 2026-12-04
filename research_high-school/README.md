@@ -1,0 +1,36 @@
+# research_high-school — 양천구 고등학교 가이드
+
+- 페이지: https://hanlimy-sinkbig.github.io/reports/research_high-school/
+- 양천구 고교 12곳(일반고 11 · 광역자사고 1)의 ① 기본 정보·진학 실적 ② 분위기·입시 성향 ③ 입학 일정·방법
+
+## 데이터가 오는 곳
+| 자료 | 파일 | 갱신 방법 |
+|---|---|---|
+| 주소·전화·홈페이지·남녀 구분·설립·개교일 | `schools.json` (gh-pages) | 페이지 **[업데이트]** 버튼 → NEIS 오픈 API |
+| 올해 학년별 학급 수, 앞으로 90일 학사일정, 양천구 기타 고교 목록 | `schools.json` | 위와 같음 (**NEIS_API_KEY 필요**) |
+| 학생·교사 수, 진학률, 서울대·의약학 실적, 평가·입시 성향, 고입 일정 | `web/curated.json`, `web/index.html` | 손으로 고쳐 main 에 push (페이지만 다시 게시) |
+| 학교알리미 공시 원본(선택) | `raw_schoolinfo/apiType_*.json` | `SCHOOLINFO_API_KEY` 가 있으면 저장만 함 |
+
+## 업데이트 버튼 동작
+1. 버튼 → GitHub API로 `research_high-school` 워크플로 실행 (`workflow_dispatch`)
+2. 실행이 끝날 때까지 10초마다 확인 → gh-pages 반영 후 새 `schools.json` 을 다시 읽어 화면 갱신
+3. 처음 한 번 GitHub 토큰을 물어봅니다: Fine-grained 토큰, 저장소 `reports` 만, 권한 **Actions: Read and write**.
+   토큰은 그 기기 브라우저(localStorage)에만 저장되고 페이지·저장소에는 올라가지 않습니다.
+   토큰 없이 하려면 Actions 탭 → research_high-school → Run workflow.
+
+## 처음 설정
+1. NEIS 인증키 발급: https://open.neis.go.kr → 활용가이드 → 인증키 신청 (즉시 발급)
+2. 저장소 Settings → Secrets and variables → Actions → `NEIS_API_KEY` 등록
+   - 키가 없어도 동작하지만 학교별 기본정보(주소·전화·홈페이지·남녀 구분)만 받습니다.
+3. (선택) 학교알리미 공시 OpenAPI 키 → `SCHOOLINFO_API_KEY`. 받을 공시 종류는 Variables `SCHOOLINFO_API_TYPES`(쉼표 구분, 기본 `0`).
+   원본을 저장해 두므로 필드 이름을 확인한 뒤 학생 수·졸업생 진로를 화면에 연결하면 됩니다.
+
+## 실패 처리
+- 네트워크 요청은 `_shared/net_retry.py` 로 3번까지 재시도.
+- NEIS에서 학교를 하나도 못 받으면 지난 `schools.json` 을 그대로 두고, `status.json` 에 실패를 기록 → 페이지 상단에 빨간 안내 표시.
+
+## 로컬 실행
+```
+pip install -r research_high-school/requirements.txt
+NEIS_API_KEY=... python research_high-school/update.py --site _site/research_high-school
+```

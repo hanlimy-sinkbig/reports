@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>양천구 고등학교 가이드</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 차분한 입시 안내서, 숫자는 정확하게, 출처는 항상 옆에
+   IDEA: OMR 답안지 - 흰 종이, 붉은 칸선, 검은 마킹
+   PICTURE: 학교별 서울대 실적 막대(수시/정시 마킹)
+   COLOUR and TYPE: 백지 + 먹색, OMR 붉은색, 보조 청회색 / Noto Serif KR + IBM Plex Sans KR
+   LAYOUT: 상단 요약 → 3개 섹션(기본정보·분위기·입학) 순서 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141416);--ink:light-dark(#18181b,#ececef);--mute:light-dark(#5d5d66,#a4a4ad);--line:light-dark(#f1c9d2,#4a2630);--omr:light-dark(#c8243f,#ff6b81);--sub:light-dark(#2f5d8a,#79a8d6);--panel:light-dark(#fbf3f5,#1d1a1c);--na:light-dark(#b9b9c0,#5a5a62)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3{font-family:"Noto Serif KR",serif;line-height:1.15;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:auto}
+.scroll{overflow-x:auto}small,.note{color:var(--mute);font-size:13px}
+a{color:var(--sub)}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0!important;padding:3px 0!important;padding-inline-start:8em!important;text-align:start!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hero{border-top:6px solid var(--omr);background:repeating-linear-gradient(to bottom,transparent 0 31px,var(--line) 31px 32px)}
+.hero h1{font-size:clamp(30px,5vw,48px);max-width:20ch}
+.lede{max-width:62ch;margin:14px 0 0;font-size:17px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:24px}
+.kpi{background:var(--bg);border:1px solid var(--line);padding:14px 16px}
+.kpi b{display:block;font:900 clamp(26px,4vw,34px)/1.1 "Noto Serif KR",serif;color:var(--omr)}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;padding:6px max(5vw,16px);overflow-x:auto}
+.nav a{flex:none;padding:10px 14px;min-height:44px;text-decoration:none;color:var(--ink);font-weight:500;border-radius:4px}
+.nav a:hover,.nav a:focus-visible{background:var(--panel);outline:2px solid var(--omr)}
+</style>
+<header class="band hero"><div class="wrap">
+  <p class="note">2026년 12월 4일 수집 · 학교알리미 기반 공개 자료와 언론 보도 종합</p>
+  <h1>양천구 고등학교 12곳, 한눈에 비교하기</h1>
+  <p class="lede">위치·규모·진학 실적부터 학교 분위기와 입시 성향, 그리고 실제 지원 일정까지 정리했습니다. 2027학년도 고입 원서 접수는 <strong>12월 3일~7일</strong>, 지금 진행 중입니다.</p>
+  <div class="kpis">
+    <div class="kpi"><b>12</b>일반고 11 · 광역자사고 1</div>
+    <div class="kpi"><b>21명</b>강서고 2026 서울대 합격(정시 18)</div>
+    <div class="kpi"><b>52.2%</b>4년제 진학률 1위 양천고</div>
+    <div class="kpi"><b>12월 7일</b>2027학년도 원서 접수 마감(월)</div>
+  </div>
+</div></header>
+
+<style>
+.upd{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px max(5vw,16px);background:var(--panel);border-bottom:1px solid var(--line);font-size:14px}
+.upd button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:22px;border:0;background:var(--omr);color:#fff;cursor:pointer}
+.upd button:disabled{opacity:.6;cursor:wait}
+.upd .st{color:var(--mute)}.upd .bad{color:var(--omr);font-weight:500}
+dialog{border:1px solid var(--line);border-radius:10px;max-width:min(520px,92vw);background:var(--bg);color:var(--ink);padding:20px}
+dialog::backdrop{background:#0006}
+dialog input[type=password]{width:100%;font:inherit;font-size:16px;min-height:44px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin:8px 0}
+dialog .acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+dialog .acts button{font:inherit;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+dialog .acts button.go{background:var(--omr);border-color:var(--omr);color:#fff}
+</style>
+<div class="upd" role="region" aria-label="데이터 업데이트">
+  <span>기본정보(NEIS) 갱신: <b id="gen">불러오는 중…</b></span>
+  <span class="st" id="ust"></span>
+  <button id="ubtn" type="button">업데이트</button>
+</div>
+<dialog id="tokdlg">
+  <h3 style="font-size:19px">업데이트 실행 권한</h3>
+  <p style="font-size:14px">버튼을 누르면 GitHub Actions의 <b>research_high-school</b> 작업을 실행해 NEIS 오픈 API에서 학교 정보를 다시 받아옵니다. 실행하려면 GitHub 토큰이 필요합니다(Fine-grained 토큰, 저장소 reports, 권한 <b>Actions: Read and write</b>).</p>
+  <input type="password" id="tok" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub 토큰">
+  <label style="font-size:14px"><input type="checkbox" id="tokkeep" checked> 이 기기 브라우저에만 저장</label>
+  <p class="note">토큰은 이 기기 브라우저에만 남고 페이지나 저장소에는 올라가지 않습니다. 토큰 없이 하려면 <a id="actlink" href="#">Actions 화면</a>에서 Run workflow를 누르세요.</p>
+  <div class="acts"><button type="button" id="tokdel">저장된 토큰 지우기</button><button type="button" id="tokno">취소</button><button type="button" class="go" id="tokgo">실행</button></div>
+</dialog>
+<nav class="nav" aria-label="섹션"><a href="#basic">1 · 기본 정보·진학 실적</a><a href="#climate">2 · 분위기·입시 성향</a><a href="#admission">3 · 입학 일정·방법</a><a href="#sources">출처</a></nav>
+
+<style>
+.sec h2{font-size:clamp(26px,3.6vw,36px);margin-bottom:6px}
+.sec h2 span{color:var(--omr)}
+.chart{margin:22px 0 10px;border:1px solid var(--line);padding:16px}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.row{display:grid;grid-template-columns:7.5em minmax(0,1fr) 9.5em;gap:10px;align-items:center;padding:5px 0}
+.track{display:flex;gap:2px;height:20px}
+.seg{height:100%;border-radius:0 4px 4px 0}.seg:not(:last-child){border-radius:0}
+.s1{background:var(--omr)}.s2{background:var(--sub)}.s3{background:var(--na)}
+.row .v{font-size:13px;color:var(--mute);white-space:nowrap}.row .v b{color:var(--ink)}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 10px}
+.filters button,.filters select{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:22px;cursor:pointer}
+.filters button[aria-pressed=true]{background:var(--omr);border-color:var(--omr);color:#fff}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--mute);white-space:nowrap}
+td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:10px;background:var(--panel);margin:2px 2px 0 0;white-space:nowrap}
+.warn{border-left:3px solid var(--omr);background:var(--panel);padding:10px 14px;margin-top:14px;font-size:14px}
+</style>
+<section class="band sec" id="basic"><div class="wrap">
+  <h2><span>1</span> 기본 정보와 진학 실적</h2>
+  <p class="note">학생·교사 수와 진학률은 학교알리미 공시를 옮긴 리치고 자료이고, 서울대·의약학 실적은 국정감사 자료와 언론 보도입니다. 연도와 기준(합격/등록)이 학교마다 다르니 표의 표기를 함께 보세요.</p>
+
+  <div class="chart" role="figure" aria-labelledby="c1t">
+    <h3 id="c1t" style="font-size:19px">공개된 가장 최근 서울대 실적: 강서고가 정시로 압도</h3>
+    <p class="note" style="margin:4px 0 10px">학교별로 가장 최근 공개된 연도 기준. 실적 공개가 없는 백암·금옥여·신서고는 제외.</p>
+    <div class="legend"><span><i class="s1"></i>수시</span><span><i class="s2"></i>정시</span><span><i class="s3"></i>구분 미공개</span></div>
+    <div id="snu"></div>
+  </div>
+
+  <div class="filters" role="group" aria-label="학교 필터">
+    <button data-f="all" aria-pressed="true">전체</button><button data-f="남">남고</button><button data-f="여">여고</button><button data-f="공학">남녀공학</button><button data-f="공립">공립</button>
+    <select id="sort" aria-label="정렬"><option value="univ">4년제 진학률순</option><option value="stu">학생 수순</option><option value="ratio">교사당 학생 수 적은순</option><option value="name">이름순</option></select>
+  </div>
+  <div class="scroll"><table class="stack" id="tbl"><thead><tr><th>학교</th><th>유형·설립</th><th>성별</th><th>위치·연락처</th><th>학생</th><th>학급</th><th>교사</th><th>교사당 학생</th><th>4년제 진학</th><th>전문대</th><th>서울대(최근 공개)</th><th>의·치·한·약(2026 합격)</th></tr></thead><tbody></tbody></table></div>
+  <div class="warn"><b>연·고대 등 학교별 대학 실적:</b> 학교 단위로 공식 공시되지 않습니다. 확인된 공개 자료는 양천고의 2026학년도 <em>재학생 기준</em> 집계뿐입니다. 서울대 2명(수시 1·정시 1), 연세대 9명(수시 7·정시 2), 고려대 8명(수시 4·정시 4), 의대 6명(수시)이며, 졸업생 포함 집계와는 기준이 다릅니다. 다른 학교는 각 학교 홈페이지의 입시 결과 게시물이나 학교 설명회 자료로 확인해야 합니다.</div>
+</div></section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:14px;margin-top:20px}
+.card{border:1px solid var(--line);padding:16px 18px;background:var(--bg)}
+.card h3{font-size:20px;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card h3 small{font-family:"IBM Plex Sans KR";font-weight:500}
+.meter{display:grid;grid-template-columns:6.5em minmax(0,1fr) 2.5em;gap:8px;align-items:center;font-size:13px;margin-top:10px}
+.meter .t{height:8px;background:var(--panel);border-radius:4px}.meter .t i{display:block;height:100%;background:var(--omr);border-radius:4px}
+.card ul{padding-left:18px;margin:10px 0 0;font-size:14.5px}.card li{margin:4px 0}
+.style{font-weight:700;color:var(--sub)}
+.trend{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:16px}
+.trend div{background:var(--panel);padding:14px 16px;font-size:15px}
+</style>
+<section class="band sec" id="climate" style="background:var(--panel)"><div class="wrap">
+  <h2><span>2</span> 면학 분위기와 입시 성향</h2>
+  <p class="note">면학 분위기 점수는 '오늘학교 아카데미' 이용자 평가(5점 만점)로 표본이 작아 참고용입니다. 입시 성향은 공개된 서울대 실적의 수시·정시 비율과 재학생·학부모 후기를 근거로 정리한 것입니다.</p>
+  <div class="trend">
+    <div><b>양천구 공통 흐름</b><br>양천 지역 고교는 대학 진학률이 하락하고 재수 비율이 크게 늘어나는 추세가 보도되었습니다. 내신 경쟁이 치열해 정시(수능)로 승부하는 학생이 많은 지역입니다.</div>
+    <div><b>수시 합격선 상승</b><br>2026학년도 서울권 대학 학생부교과전형의 평균 합격선은 인문 2.28등급, 자연 1.92등급으로 최근 5년 중 가장 높았습니다. 내신이 불리한 학교라면 정시 대비가 그만큼 중요합니다.</div>
+    <div><b>비교 기준</b><br>2025학년도 서울 일반고 졸업생의 4년제 진학률은 평균 46.2%였습니다. 양천구 상위 학교들은 이보다 조금 높은 40% 후반~50% 초반입니다.</div>
+  </div>
+  <div class="cards" id="cards"></div>
+</div></section>
+
+<style>
+.tl{list-style:none;padding:0;margin:20px 0 0;border-left:2px solid var(--omr)}
+.tl li{position:relative;padding:0 0 18px 22px}
+.tl li::before{content:"";position:absolute;left:-7px;top:6px;width:12px;height:12px;border-radius:50%;background:var(--bg);border:2px solid var(--omr)}
+.tl li.now::before{background:var(--omr)}
+.tl time{display:block;font:700 18px/1.3 "Noto Serif KR",serif;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px;margin-top:16px}
+.step{border:1px solid var(--line);padding:14px 16px}
+.step b.big{display:block;font:900 30px/1 "Noto Serif KR",serif;color:var(--omr);margin-bottom:6px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
+.check li{margin:6px 0}
+</style>
+<section class="band sec" id="admission"><div class="wrap">
+  <h2><span>3</span> 입학 일정과 지원 방법</h2>
+  <div class="cols">
+    <div>
+      <h3 style="font-size:21px;margin-top:10px">2027학년도 (현 중3) 일정</h3>
+      <ol class="tl">
+        <li class="now"><time>12월 3일(목)~7일(월)</time>교육감 선발 후기 일반고 원서 접수. 양정고(광역자사고)·외고·국제고 원서도 같은 기간에 받습니다.</li>
+        <li><time>12월 24일(목)</time>자사고·외고·국제고 합격자 발표(학교에 따라 12월 30일).</li>
+        <li><time>2027년 1월 초</time>후기고 배정대상자(합격자) 발표. 1월 6일로 안내한 자료가 있으나 공식 공고로 확인이 필요합니다.</li>
+        <li><time>2027년 1월 28일</time>배정 학교 발표.</li>
+        <li><time>2월 초</time>입학 전 배정(이사로 학교군이 바뀐 경우) 인터넷 접수.</li>
+      </ol>
+      <p class="note">현 중2(2028학년도 입학)는 예년 흐름대로라면 2027년 12월 초에 원서를 냅니다. 확정 일정은 2027년 봄 서울시교육청 '고등학교 입학전형 기본계획'에서 공고됩니다.</p>
+    </div>
+    <div>
+      <h3 style="font-size:21px;margin-top:10px">일반고는 3단계로 배정됩니다</h3>
+      <div class="steps">
+        <div class="step"><b class="big">20%</b><b>1단계 · 서울 전체</b><br>서울 어느 학교든 2곳을 골라 지원하면, 학교별 정원의 20%를 추첨으로 배정합니다.</div>
+        <div class="step"><b class="big">40%</b><b>2단계 · 거주 학교군</b><br>사는 곳의 일반학교군에서 2곳을 골라 지원하면, 정원의 40%를 추첨으로 배정합니다.</div>
+        <div class="step"><b class="big">나머지</b><b>3단계 · 통합학교군</b><br>앞 단계에서 떨어진 학생을 지원 내용, 통학 거리, 학교 여건 등을 고려해 거주지·인접 학교군에 추첨 배정합니다.</div>
+      </div>
+      <p class="note">배정 기준 주소는 원서 접수일의 주소입니다. 성적으로는 정원만큼 배정대상자만 고르고, 남녀 구분 없이 선발합니다.</p>
+    </div>
+  </div>
+  <div class="cols" style="margin-top:26px">
+    <div>
+      <h3 style="font-size:21px">양정고(광역자사고) 지원 방법</h3>
+      <ul class="check">
+        <li>자사고에 지원하면 후기고 원서에는 <b>2단계 1·2지망만</b> 쓸 수 있고, 1단계 지원은 할 수 없습니다.</li>
+        <li>서울형 자사고는 지원율에 따라 선발 방식이 달라집니다. 120% 이하면 추첨만 하고, 120~150%면 면접으로 뽑고, 150%를 넘으면 정원의 1.5배를 추첨한 뒤 면접합니다.</li>
+        <li>자사고에 합격하면 후기 일반고 지원은 자동으로 취소됩니다.</li>
+        <li>한가람고는 2022학년도부터 <b>일반고</b>로 전환되어 추첨 배정으로 입학합니다. 일부 사이트에는 아직 자사고로 나와 있습니다.</li>
+      </ul>
+    </div>
+    <div>
+      <h3 style="font-size:21px">2027학년도부터 달라지는 점과 체크리스트</h3>
+      <ul class="check">
+        <li><b>다자녀 동일교 우선 배정:</b> 자녀가 셋 이상인 가정은 둘째부터 형제·자매가 다니는 후기 일반고에 우선 배정됩니다.</li>
+        <li><b>사회통합전형:</b> 자사고·외고·국제고의 다자녀 선발 비율이 30%에서 40%로 늘었습니다.</li>
+        <li>성별을 먼저 확인하세요. 남학생은 강서·양천·광영·양정고와 공학 4곳, 여학생은 진명여·목동·광영여·금옥여고와 공학 4곳 중에서 고르게 됩니다.</li>
+        <li>정시형 학교(강서·한가람 등)와 수시형 학교(진명여 등)의 성향을 아이의 내신 경쟁력과 맞춰 1·2단계 지망을 정하세요.</li>
+        <li>학교 설명회 자료와 각 학교 홈페이지의 대입 결과 게시물로 최신 실적을 다시 확인하세요.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="font-size:21px;margin-top:30px">학교별 학사일정 (NEIS, 앞으로 90일)</h3>
+  <p class="note">업데이트 버튼으로 NEIS에서 받아온 일정입니다. 학교 설명회는 보통 학교 홈페이지 공지로 따로 나옵니다.</p>
+  <div id="sched" class="cards"></div>
+  <div id="others"></div>
+</div></section>
+
+<style>
+#sources{background:var(--panel);font-size:14px}#sources ul{padding-left:18px}#sources li{margin:4px 0}
+</style>
+<footer class="band" id="sources"><div class="wrap">
+  <h2 style="font-size:22px">출처와 데이터 기준</h2>
+  <ul>
+    <li>주소·전화·홈페이지·남녀 구분·학급 수·학사일정: <a href="https://open.neis.go.kr">NEIS 교육정보 개방 포털</a> 오픈 API(업데이트 버튼으로 갱신)</li>
+    <li>학교 규모·진학률: <a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EC%96%91%EC%B2%9C%EA%B5%AC">리치고 양천구 고등학교</a>(학교알리미 공시 재가공), <a href="https://www.schoolinfo.go.kr">학교알리미</a></li>
+    <li>2024학년도 학생 수 교차 확인: <a href="https://www.localnaeil.com/News/View/651956">지역내일 「2024학년도 양천구 초·중·고 학생 수」</a></li>
+    <li>서울대·의약학 실적: 국정감사 자료와 언론 보도를 모은 리치고 학교별 페이지. 양천고 재학생 기준 실적은 <a href="https://www.infogoodman.com/2026/03/2026-yangcheon-highschool-college-admission-results.html">인포굿맨 정리</a></li>
+    <li>이용자 평가·주소: <a href="https://academy.prompie.com/schools/high-school/list/by-region/city15/">오늘학교 아카데미</a></li>
+    <li>고입 일정·제도: <a href="https://www.sen.go.kr/user/bbs/BD_selectBbsList.do?q_bbsSn=1068">서울시교육청 고입자료실</a>, <a href="https://www.kyobit.com/news/articleView.html?idxno=5127">교육을 비추다(2027 고입전형)</a>, <a href="https://www.veritas-a.com/news/articleView.html?idxno=639901">베리타스알파 고입캘린더</a>, <a href="https://www.localnaeil.com/News/View/653692">지역내일 후기고 FAQ</a></li>
+  </ul>
+  <p class="note">학교 홍보 자료나 언론 보도는 합격자 수(중복 합격 포함)와 등록자 수를 섞어 쓰는 경우가 많습니다. 숫자가 다르게 보이면 표에 적힌 기준을 확인하세요. 이 페이지는 정보 제공용이며, 최종 판단은 학교와 교육청 공식 자료로 해 주세요.</p>
+</div></footer>
+
+
+<script>
+{
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const OWNER=location.hostname.endsWith('github.io')?location.hostname.split('.')[0]:'hanlimy-sinkbig';
+const REPO=location.hostname.endsWith('github.io')?(location.pathname.split('/')[1]||'reports'):'reports';
+const WF='research_high-school.yml',API=`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WF}`;
+const ACT=`https://github.com/${OWNER}/${REPO}/actions/workflows/${WF}`;
+$('actlink').href=ACT;
+let S=[],N={},NO=[],F='all';
+const sexOf=s=>{const c=N[s.neis]?.coedu||'';return c.includes('공학')?'공학':c==='남'?'남':c==='여'?'여':s.sex};
+const sexTxt=x=>x==='공학'?'남녀공학':x==='남'?'남고':'여고';
+const pub=s=>(N[s.neis]?.fond_sc||s.est).startsWith('공립');
+const clsOf=s=>N[s.neis]?.classes?.total??s.cls;
+
+function chart(){const cs=S.filter(s=>s.snu).sort((a,b)=>b.snu.t-a.snu.t),mx=Math.max(...cs.map(s=>s.snu.t));
+ $('snu').innerHTML=cs.map(s=>{const u=s.snu,rest=u.t-u.s-u.j,w=v=>(v/mx*100).toFixed(1)+'%';
+ const tip=`${s.n} ${u.y}: 총 ${u.t}명`+(u.s+u.j?` (수시 ${u.s}, 정시 ${u.j})`:'')+` · ${u.b}`;
+ return `<div class="row" title="${esc(tip)}"><b>${esc(s.n)}</b><div class="track">${u.s?`<span class="seg s1" style="width:${w(u.s)}"></span>`:''}${u.j?`<span class="seg s2" style="width:${w(u.j)}"></span>`:''}${rest>0?`<span class="seg s3" style="width:${w(rest)}"></span>`:''}</div><span class="v"><b>${u.t}명</b> · ${esc(u.y)}</span></div>`}).join('')}
+
+function table(){const k=$('sort').value,tb=document.querySelector('#tbl tbody');
+ let r=S.filter(s=>F==='all'||(F==='공립'?pub(s):sexOf(s)===F));
+ const key={univ:s=>-s.u4,stu:s=>-s.stu,ratio:s=>s.stu/s.tch,name:s=>s.n};
+ r.sort((a,b)=>{const x=key[k](a),y=key[k](b);return typeof x==='string'?x.localeCompare(y,'ko'):x-y});
+ tb.innerHTML=r.map(s=>{const n=N[s.neis]||{},c=n.classes;
+  const name=n.homepage?`<a href="${esc(n.homepage)}">${esc(s.n)}</a>`:esc(s.n);
+  const sexNote=n.coedu&&sexOf(s)!==s.sex?'<br><small>NEIS 기준 (공시와 다름)</small>':'';
+  return `<tr><td><b>${name}</b></td><td>${esc(s.type)}<br><small>${esc(n.fond_sc?`${n.fond_sc} · 개교 ${n.opened||s.est.slice(3)}`:s.est)}</small></td><td>${sexTxt(sexOf(s))}${sexNote}</td><td>${esc(s.dong)}<br><small>${esc(n.addr||s.addr)}${n.tel?`<br>${esc(n.tel)}`:''}</small></td><td class="n">${s.stu.toLocaleString()}</td><td class="n">${clsOf(s)}${c?`<br><small>${esc(Object.entries(c.by_grade).map(([g,v])=>g+'학년 '+v).join(' · '))}</small>`:''}</td><td class="n">${s.tch}</td><td class="n">${(s.stu/s.tch).toFixed(1)}</td><td class="n">${s.u4}%</td><td class="n">${s.jc}%</td><td>${s.snu?`<b>${s.snu.t}명</b> (${esc(s.snu.y)})<br><small>${s.snu.s+s.snu.j?`수시 ${s.snu.s} · 정시 ${s.snu.j} · `:''}${esc(s.snu.b)}</small>`:'<small>공개 자료 없음</small>'}${s.snuH?`<br><small>${esc(s.snuH)}</small>`:''}</td><td><small>${esc(s.med)}</small></td></tr>`}).join('')}
+
+function cards(){$('cards').innerHTML=S.map(s=>`<article class="card"><h3>${esc(s.n)}<small class="tag">${sexTxt(sexOf(s))} · ${esc(s.type)}</small></h3>
+ <div class="style">${esc(s.style)}</div>
+ <div class="meter"><span>면학 분위기</span>${s.rate!=null?`<span class="t"><i style="width:${s.rate/5*100}%"></i></span><b>${s.rate.toFixed(1)}</b>`:'<span class="note">평가 없음</span><span></span>'}</div>
+ <ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></article>`).join('')}
+
+function sched(){const has=S.some(s=>N[s.neis]?.schedule);
+ $('sched').innerHTML=has?S.map(s=>{const ev=N[s.neis]?.schedule||[];return `<article class="card"><h3 style="font-size:18px">${esc(s.n)}</h3>${ev.length?`<ul>${ev.slice(0,8).map(e=>`<li><b style="white-space:nowrap">${esc(e.date.slice(5).replace('-','/'))}</b> ${esc(e.event)}</li>`).join('')}</ul>`:'<p class="note">등록된 일정 없음</p>'}</article>`}).join('')
+  :'<p class="note">아직 받은 일정이 없습니다. NEIS 인증키를 등록하고 업데이트하면 표시됩니다.</p>';
+ $('others').innerHTML=NO.length?`<p class="note" style="margin-top:14px">이 밖에 양천구 소재 고교(NEIS): ${NO.map(o=>esc(o.name)+(o.hs_type?` (${esc(o.hs_type)})`:'')).join(', ')}</p>`:''}
+
+function renderAll(){chart();table();cards();sched()}
+document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{F=b.dataset.f;document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));table()}));
+$('sort').addEventListener('change',table);
+
+async function getJSON(f){try{const r=await fetch(f+'?t='+Date.now(),{cache:'no-store'});return r.ok?await r.json():null}catch{return null}}
+async function loadAPI(){const [d,st]=await Promise.all([getJSON('schools.json'),getJSON('status.json')]);
+ N=d?.schools||{};NO=d?.others||[];
+ $('gen').textContent=d?.generated?`${d.generated}${d.key_used?'':' (인증키 없이: 주소·전화·홈페이지·남녀 구분만)'}`:'아직 없음 — 업데이트를 눌러 주세요';
+ $('ust').innerHTML=st&&!st.ok?'<span class="bad">마지막 시도('+esc(st.attempted)+')에 NEIS 응답이 없어 이전 자료를 보여줍니다</span>':st?.fails?.length?`<span class="bad">일부 항목 실패 ${st.fails.length}건</span>`:'';
+ return d}
+(async()=>{const c=await getJSON('curated.json');S=c?.schools||[];await loadAPI();renderAll()})();
+
+/* 업데이트 버튼: GitHub Actions 워크플로 실행 → 끝날 때까지 확인 → 새 자료 다시 읽기 */
+const store={get(){try{return localStorage.getItem('rhs_token')||''}catch{return''}},set(v){try{localStorage.setItem('rhs_token',v)}catch{}},del(){try{localStorage.removeItem('rhs_token')}catch{}}};
+const btn=$('ubtn'),ust=$('ust'),dlg=$('tokdlg');
+const say=t=>{ust.innerHTML=t};
+const gh=(url,tok,opt={})=>fetch(url,{...opt,headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+tok,'X-GitHub-Api-Version':'2022-11-28',...(opt.headers||{})}});
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function run(tok){btn.disabled=true;const t0=Date.now()-5000,before=$('gen').textContent;
+ try{say('실행 요청 중…');
+  const r=await gh(API+'/dispatches',tok,{method:'POST',body:JSON.stringify({ref:'main'}),headers:{'Content-Type':'application/json'}});
+  if(r.status===401||r.status===403||r.status===404){store.del();say(`<span class="bad">토큰 권한이 없습니다(${r.status}). Actions 쓰기 권한이 있는 토큰으로 다시 시도하세요.</span>`);return}
+  if(!r.ok){say(`<span class="bad">실행 요청 실패(${r.status})</span> · <a href="${ACT}">Actions에서 직접 실행</a>`);return}
+  let run=null;
+  for(let i=0;i<60;i++){await sleep(i?10000:4000);
+   const q=await gh(API+'/runs?event=workflow_dispatch&per_page=5',tok);if(!q.ok)continue;
+   run=(await q.json()).workflow_runs.find(w=>Date.parse(w.created_at)>=t0)||run;
+   if(!run){say('실행 대기 중…');continue}
+   if(run.status!=='completed'){say(`수집 중… (${Math.round((Date.now()-t0)/1000)}초) · <a href="${run.html_url}">진행 보기</a>`);continue}
+   if(run.conclusion!=='success'){say(`<span class="bad">작업 실패</span> · <a href="${run.html_url}">기록 보기</a>`);return}
+   break}
+  if(!run||run.status!=='completed'){say(`시간이 오래 걸립니다 · <a href="${ACT}">진행 보기</a>`);return}
+  for(let i=0;i<18;i++){say('게시 반영 중… (보통 1분 안팎)');await sleep(10000);const d=await loadAPI();
+   if(d&&$('gen').textContent!==before){renderAll();say('업데이트 완료');return}}
+  say('작업은 끝났지만 게시 반영이 늦습니다. 잠시 뒤 새로고침하세요.');
+ }catch(e){say(`<span class="bad">오류: ${esc(e.message)}</span> · <a href="${ACT}">Actions에서 직접 실행</a>`)}
+ finally{btn.disabled=false}}
+btn.addEventListener('click',()=>{const t=store.get();if(t)run(t);else{$('tok').value='';dlg.showModal()}});
+$('tokno').addEventListener('click',()=>dlg.close());
+$('tokdel').addEventListener('click',()=>{store.del();$('tok').value='';say('저장된 토큰을 지웠습니다')});
+$('tokgo').addEventListener('click',()=>{const t=$('tok').value.trim();if(!t){$('tok').focus();return}if($('tokkeep').checked)store.set(t);dlg.close();run(t)});
+}
+</script>
+</body>
+</html>

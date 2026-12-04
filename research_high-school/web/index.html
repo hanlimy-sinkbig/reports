@@ -240,7 +240,7 @@ function table(){const k=$('sort').value,tb=document.querySelector('#tbl tbody')
 
 function cards(){$('cards').innerHTML=S.map(s=>`<article class="card"><h3>${esc(s.n)}<small class="tag">${sexTxt(sexOf(s))} · ${esc(s.type)}</small></h3>
  <div class="style">${esc(s.style)}</div>
- ${s.rate!=null?`<div class="meter"><span>면학 분위기</span><span class="t"><i style="width:${s.rate/5*100}%"></i></span><b>${s.rate.toFixed(1)}</b></div>`:(RG.id==='yangcheon'?'<div class="meter"><span>면학 분위기</span><span class="note">평가 없음</span><span></span></div>':'')}${s.area?`<p class="note" style="margin:6px 0 0">${esc(s.dong)} · ${esc(s.area)} 권역</p>`:''}
+ ${s.rate!=null?`<div class="meter"><span>${s.rk==='종합'?'종합 평점':'면학 분위기'}</span><span class="t"><i style="width:${s.rate/5*100}%"></i></span><b>${s.rate.toFixed(1)}</b></div>`:'<div class="meter"><span>면학 분위기</span><span class="note">평가 없음</span><span></span></div>'}${s.area?`<p class="note" style="margin:6px 0 0">${esc(s.dong)} · ${esc(s.area)} 권역</p>`:''}
  <ul>${s.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></article>`).join('')}
 
 function sched(){const has=S.some(s=>N[s.neis]?.schedule);

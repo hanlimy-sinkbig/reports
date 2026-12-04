@@ -44,6 +44,11 @@ jobs:
       - name: 패키지 설치
         run: pip install -q -r "$REPORT/requirements.txt"
 
+      - name: 한글(HWP) 해석 도구 설치 (자사고 경쟁률용, 실패해도 계속)
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: pip install -q pyhwp
+
       - name: 기본 정보 받기 (수동 실행) 또는 페이지만 복사 (push)
         env:
           NEIS_API_KEY: ${{ secrets.NEIS_API_KEY }}

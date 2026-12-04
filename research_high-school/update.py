@@ -16,6 +16,8 @@
   index.html, curated.json   페이지와 수동 자료 (web/ 복사)
   schools.json               API로 받은 기본 정보 (이번에 하나도 못 받으면 지난 파일 유지)
   status.json                마지막 시도 시각·성공 여부·실패 항목 (페이지 경고 표시용)
+  competition.json           자사고·특목고 최근 3년 경쟁률 (competition.py, 교육청 보도자료 첨부 HWP)
+  raw_comp/                  경쟁률 수집 때 본 원본·진단 정보
 
 사용: python update.py --site _site/research_high-school
 """
@@ -230,6 +232,12 @@ def main() -> int:
         log(f"기본정보 {got}/{len(names)}개 학교, 기타 {len(data['others'])}곳, 실패 {len(NR.FAILS)}건")
     else:
         log("::warning::NEIS에서 학교를 하나도 받지 못했습니다 → 지난 schools.json 유지")
+    try:                                   # 자사고·특목고 경쟁률(교육청 보도자료 HWP). 실패해도 지난 competition.json 유지
+        import competition
+        competition.run(site, curated)
+    except Exception as e:  # noqa: BLE001
+        NR.fail("자사고 경쟁률", e)
+    status["fails"] = NR.FAILS
     sk = os.environ.get("SCHOOLINFO_API_KEY")
     if sk:
         schoolinfo_raw(sk, site)

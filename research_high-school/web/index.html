@@ -87,7 +87,7 @@ dialog .acts button.go{background:var(--acc);border-color:var(--acc);color:var(-
 </header>
 <dialog id="tokdlg">
   <h3 style="font-size:19px">업데이트 실행 권한</h3>
-  <p style="font-size:14px">버튼을 누르면 GitHub Actions의 <b>research_high-school</b> 작업을 실행해 NEIS 오픈 API에서 학교 정보를 다시 받아옵니다. 실행하려면 GitHub 토큰이 필요합니다(Fine-grained 토큰, 저장소 reports, 권한 <b>Actions: Read and write</b>).</p>
+  <p style="font-size:14px">버튼을 누르면 GitHub Actions의 <b>research_high-school</b> 작업을 실행해 NEIS 오픈 API에서 학교 정보를, 서울시교육청 보도자료에서 자사고 경쟁률(최근 3년)을 다시 받아옵니다. 실행하려면 GitHub 토큰이 필요합니다(Fine-grained 토큰, 저장소 reports, 권한 <b>Actions: Read and write</b>).</p>
   <input type="password" id="tok" autocomplete="off" placeholder="github_pat_…" aria-label="GitHub 토큰">
   <label style="font-size:14px"><input type="checkbox" id="tokkeep" checked> 이 기기 브라우저에만 저장</label>
   <p class="note">토큰은 이 기기 브라우저에만 남고 페이지나 저장소에는 올라가지 않습니다. 토큰 없이 하려면 <a id="actlink" href="#">Actions 화면</a>에서 Run workflow를 누르세요.</p>
@@ -182,6 +182,9 @@ td.n{text-align:right;white-space:nowrap}
 .step{border:1px solid var(--line);border-radius:var(--r);background:var(--card);padding:16px 18px}
 .step b.big{display:block;font-size:30px;font-weight:800;line-height:1;letter-spacing:-.03em;color:var(--acc);margin-bottom:8px;font-variant-numeric:tabular-nums}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:32px}
+.ct{width:100%;font-size:13.5px;margin-top:8px}.ct th,.ct td{padding:6px 6px;white-space:nowrap}.ct th{font-size:12px}
+.ct td.r{text-align:right;font-variant-numeric:tabular-nums}.ct .rt{font-weight:700;color:var(--acc)}.ct .rt.low{color:var(--bad)}
+.ct small{display:block;color:var(--mute);font-size:11.5px}
 .check{padding-left:20px}.check li{margin:7px 0}.check li::marker{color:var(--gold)}
 </style>
 <section class="band sec" id="admission"><div class="wrap">
@@ -220,6 +223,10 @@ td.n{text-align:right;white-space:nowrap}
     </div>
   </div>
 
+  <h3 class="h3" style="margin-top:34px" id="compT">자사고 경쟁률 (최근 3년)</h3>
+  <p class="note" id="compN"></p>
+  <div id="comp" class="cards"></div>
+
   <h3 class="h3" style="margin-top:34px">학교별 학사일정 (NEIS, 앞으로 90일)</h3>
   <p class="note">업데이트 버튼으로 NEIS에서 받아온 일정입니다. 학교 설명회는 보통 학교 홈페이지 공지로 따로 나옵니다.</p>
   <div id="sched" class="cards"></div>
@@ -240,6 +247,7 @@ td.n{text-align:right;white-space:nowrap}
     <li>서울대·의약학 실적: 국정감사 자료와 언론 보도를 모은 리치고 학교별 페이지. 양천고 재학생 기준 실적은 <a href="https://www.infogoodman.com/2026/03/2026-yangcheon-highschool-college-admission-results.html">인포굿맨 정리</a></li>
     <li>잠원동 탭: <a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EC%84%9C%EC%B4%88%EA%B5%AC">리치고 서초구</a>·<a href="https://m.richgo.ai/realty/school-ranking/high/%EC%84%9C%EC%9A%B8/%EA%B0%95%EB%82%A8%EA%B5%AC">강남구 고등학교</a>(학교알리미 2026.3 기준 재가공), 학교별 페이지의 서울대·의약학 실적, <a href="https://www.localnaeil.com/News/View/654962">지역내일 세화고 소개</a></li>
     <li>연·고·성·서·한·KAIST 실적: 학교가 공개한 합격 건수를 옮긴 <a href="https://www.infogoodman.com/2026/03/gangseo-high-school-2026-admission-results-analysis.html">인포굿맨 강서고</a>·<a href="https://www.infogoodman.com/2026/03/mokdong-highschool-admission-results-2026-analysis.html">목동고</a>·<a href="https://www.infogoodman.com/2026/03/2026-yangcheon-highschool-college-admission-results.html">양천고</a> 정리, 지역내일 「<a href="https://www.localnaeil.com/News/View/654957">2027 고교 선택</a>」(2026.10)·「<a href="https://www.localnaeil.com/News/View/654346">2026 강남서초 학교 탐방</a>」 시리즈. 공식 공시가 아니며 대부분 중복 합격·졸업생 포함입니다.</li>
+    <li>자사고·특목고 경쟁률: <a href="https://enews.sen.go.kr/news/list.do?step1=3&step2=1">서울교육소식 보도자료</a> 「학년도 국제고·외국어고·자사고 자기주도학습전형 원서접수 현황」 첨부 표(업데이트 버튼으로 갱신)</li>
     <li>이용자 평가·주소: <a href="https://academy.prompie.com/schools/high-school/list/by-region/city15/">오늘학교 아카데미</a></li>
     <li>고입 일정·제도: <a href="https://www.sen.go.kr/user/bbs/BD_selectBbsList.do?q_bbsSn=1068">서울시교육청 고입자료실</a>, <a href="https://www.kyobit.com/news/articleView.html?idxno=5127">교육을 비추다(2027 고입전형)</a>, <a href="https://www.veritas-a.com/news/articleView.html?idxno=639901">베리타스알파 고입캘린더</a>, <a href="https://www.localnaeil.com/News/View/653692">지역내일 후기고 FAQ</a></li>
   </ul>
@@ -255,7 +263,8 @@ const REPO=location.hostname.endsWith('github.io')?(location.pathname.split('/')
 const WF='research_high-school.yml',API=`https://api.github.com/repos/${OWNER}/${REPO}/actions/workflows/${WF}`;
 const ACT=`https://github.com/${OWNER}/${REPO}/actions/workflows/${WF}`;
 $('actlink').href=ACT;
-let R=[],RG=null,S=[],N={},NO=[],F='all';
+let R=[],RG=null,S=[],N={},NO=[],F='all',CP=null;
+const SPECIAL=/자사고|자율형|외고|외국어고|국제고|과학고|영재/;
 const sexOf=s=>{const c=N[s.neis]?.coedu||'';return c.includes('공학')?'공학':c==='남'?'남':c==='여'?'여':s.sex};
 const sexTxt=x=>x==='공학'?'남녀공학':x==='남'?'남고':'여고';
 const pub=s=>(N[s.neis]?.fond_sc||s.est).startsWith('공립');
@@ -313,7 +322,18 @@ function region(){$('h1').textContent=RG.title;$('lede').innerHTML=RG.lede;
  $('jsT').textContent=RG.jasagoTitle;$('jsL').innerHTML=RG.jasago.map(x=>`<li>${x}</li>`).join('');$('ckL').innerHTML=RG.checklist.map(x=>`<li>${x}</li>`).join('');
  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.id===RG.id));
  document.title=RG.label+' 고등학교 가이드'}
-function renderAll(){region();chart();table();cards();sched()}
+function comp(){const sp=S.filter(s=>SPECIAL.test(s.type||''));
+ $('compT').style.display=$('compN').style.display=$('comp').style.display=sp.length?'':'none';if(!sp.length)return;
+ $('compT').textContent=sp.some(s=>/자사고|자율형/.test(s.type))&&!sp.some(s=>/외고|외국어고|국제고|과학고|영재/.test(s.type))?'자사고 경쟁률 (최근 3년)':'자사고·특목고 경쟁률 (최근 3년)';
+ $('compN').innerHTML=CP?`출처: <a href="${esc(CP.source.url)}">서울시교육청 「${esc(CP.source.title)}」</a> · ${esc(CP.generated)} 수집. 지원율 = 지원자 ÷ 모집정원(원서 접수 기준, 사회통합전형 미달 인원의 일반전형 이월 전). 1 미만은 미달.`
+  :'아직 받은 자료가 없습니다. 위 <b>업데이트</b> 버튼을 누르면 서울시교육청 보도자료에서 최근 3년 경쟁률을 받아옵니다(매년 12월 원서 접수 마감 직후 발표).';
+ const order=k=>k.startsWith('일반')?(k==='일반'?0:k.includes('남')?1:2):3;
+ $('comp').innerHTML=sp.map(s=>{const d=CP?.schools?.[s.n];
+  if(!d)return `<article class="card"><h3 style="font-size:18px">${esc(s.n)}<small class="tag">${esc(s.type)}</small></h3><p class="note">${CP?'이번 자료에서 찾지 못했습니다.':'자료 없음'}</p></article>`;
+  const ks=Object.keys(d).sort((a,b)=>order(a)-order(b)),ys=[...new Set(ks.flatMap(k=>Object.keys(d[k])))].sort().reverse().slice(0,3);
+  return `<article class="card"><h3 style="font-size:18px">${esc(s.n)}<small class="tag">${esc(s.type)}</small></h3><div class="scroll"><table class="ct"><thead><tr><th>학년도</th>${ks.map(k=>`<th style="text-align:right">${esc(k.replace('사회통합','사회통합전형').replace(/^일반/,'일반전형'))}</th>`).join('')}</tr></thead><tbody>${
+   ys.map(y=>`<tr><td>${y}</td>${ks.map(k=>{const v=d[k][y];return v?`<td class="r"><span class="rt${v.r!=null&&v.r<1?' low':''}">${v.r!=null?v.r.toFixed(2):'–'}</span><small>${v.a.toLocaleString()} / ${v.q.toLocaleString()}명</small></td>`:'<td class="r">–</td>'}).join('')}</tr>`).join('')}</tbody></table></div></article>`}).join('')}
+function renderAll(){region();chart();table();cards();sched();comp()}
 function pick(id,push){RG=R.find(r=>r.id===id)||R[0];S=RG.schools;F='all';
  document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.f==='all'));
  if(push&&location.hash!=='#'+RG.id)history.replaceState(null,'','#'+RG.id);renderAll()}
@@ -323,7 +343,8 @@ document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('clic
 $('sort').addEventListener('change',table);
 
 async function getJSON(f){try{const r=await fetch(f+'?t='+Date.now(),{cache:'no-store'});return r.ok?await r.json():null}catch{return null}}
-async function loadAPI(){const [d,st]=await Promise.all([getJSON('schools.json'),getJSON('status.json')]);
+async function loadAPI(){const [d,st,cp]=await Promise.all([getJSON('schools.json'),getJSON('status.json'),getJSON('competition.json')]);
+ CP=cp&&cp.schools?cp:null;
  N=d?.schools||{};NO=d?.others||[];
  $('gen').textContent=d?.generated?`${d.generated}${d.key_used?'':' (인증키 없이: 주소·전화·홈페이지·남녀 구분만)'}`:'아직 없음 — 업데이트를 눌러 주세요';
  $('ust').innerHTML=st&&!st.ok?'<span class="bad">마지막 시도('+esc(st.attempted)+')에 NEIS 응답이 없어 이전 자료를 보여줍니다</span>':st?.fails?.length?`<span class="bad">일부 항목 실패 ${st.fails.length}건</span>`:'';

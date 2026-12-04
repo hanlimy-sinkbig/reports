@@ -1,10 +1,10 @@
-"""양천구 고등학교 가이드 — 오픈 API로 기본 정보 갱신 + 페이지 게시
+"""고등학교 진학 가이드(양천구 · 잠원동 메이플자이 탭) — 오픈 API로 기본 정보 갱신 + 페이지 게시
 
 가져오는 것 (NEIS 교육정보 개방 포털, https://open.neis.go.kr)
   - 학교기본정보(schoolInfo): 도로명주소·전화·홈페이지·남녀공학 구분·설립 구분·고교 유형·개교일
   - 학급정보(classInfo): 올해 학년별 학급 수                         ← 인증키 필요
   - 학사일정(SchoolSchedule): 오늘부터 90일 동안의 학교 행사         ← 인증키 필요
-  - 양천구 전체 고교 목록(특성화고 포함)                              ← 인증키 필요
+  - 탭(지역)별 구 전체 고교 목록(특성화고 포함)                        ← 인증키 필요
   인증키(NEIS_API_KEY)가 없으면 학교별로 한 번씩 조회해 기본정보만 받습니다(키 없이 받을 수 있는 건수가 적음).
 
 선택: 학교알리미 공시 OpenAPI (SCHOOLINFO_API_KEY 가 있을 때만)
@@ -38,7 +38,6 @@ import net_retry as NR  # noqa: E402
 KST = dt.timezone(dt.timedelta(hours=9))
 NEIS = "https://open.neis.go.kr/hub/"
 OFFICE = "B10"            # 서울특별시교육청
-GU = "양천구"
 SKIP_EVENTS = {"토요휴업일", "여름방학", "겨울방학", "학년말방학", "방학"}   # 이름이 정확히 같을 때만 뺌
 
 
@@ -96,7 +95,7 @@ def school_record(r: dict) -> dict:
     }
 
 
-def collect(key: str | None, names: list[str]) -> dict:
+def collect(key: str | None, names: list[str], gus: list[str]) -> dict:
     today = dt.datetime.now(KST).date()
     out: dict = {"schools": {}, "others": []}
 
@@ -105,10 +104,10 @@ def collect(key: str | None, names: list[str]) -> dict:
     if key:
         try:
             for r in neis("schoolInfo", key, ATPT_OFCDC_SC_CODE=OFFICE, SCHUL_KND_SC_NM="고등학교"):
-                if GU in (r.get("ORG_RDNMA") or ""):
+                if any(g in (r.get("ORG_RDNMA") or "") for g in gus):
                     found[r["SCHUL_NM"]] = school_record(r)
         except Exception as e:  # noqa: BLE001
-            NR.fail("NEIS 학교기본정보(양천구 전체)", e)
+            NR.fail("NEIS 학교기본정보(구별 전체)", e)
     for n in names:                                        # 키가 없거나 위에서 빠진 학교는 이름으로 하나씩
         if n in found:
             continue
@@ -216,11 +215,12 @@ def main() -> int:
         return 0
 
     curated = json.loads((HERE / "web" / "curated.json").read_text(encoding="utf-8"))
-    names = [s["neis"] for s in curated["schools"]]
+    names = list(dict.fromkeys(s["neis"] for r in curated["regions"] for s in r["schools"]))
+    gus = list(dict.fromkeys(g for r in curated["regions"] for g in r.get("gus", [])))
     key = os.environ.get("NEIS_API_KEY") or None
     now = dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
 
-    data = collect(key, names)
+    data = collect(key, names, gus)
     got = len(data["schools"])
     status = {"attempted": now, "key_used": bool(key), "schools_found": got, "schools_expected": len(names),
               "fails": NR.FAILS, "ok": got > 0}

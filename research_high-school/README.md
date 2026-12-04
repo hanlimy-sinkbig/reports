@@ -1,7 +1,9 @@
-# research_high-school — 양천구 고등학교 가이드
+# research_high-school — 고등학교 진학 가이드 (지역 탭)
 
 - 페이지: https://hanlimy-sinkbig.github.io/reports/research_high-school/
-- 양천구 고교 12곳(일반고 11 · 광역자사고 1)의 ① 기본 정보·진학 실적 ② 분위기·입시 성향 ③ 입학 일정·방법
+- 탭: **양천구**(12곳, `#yangcheon`) · **잠원동 메이플자이**(강남·서초 학교군 27곳, `#jamwon`)
+- 탭마다 ① 기본 정보·진학 실적 ② 분위기·입시 성향 ③ 입학 일정·방법
+- 탭 추가: `web/curated.json` 의 `regions` 에 항목 하나(id·label·gus·문구·schools)를 넣고 push → 수집 스크립트와 페이지가 자동으로 따라감
 
 ## 데이터가 오는 곳
 | 자료 | 파일 | 갱신 방법 |

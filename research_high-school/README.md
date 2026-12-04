@@ -11,6 +11,7 @@
 | 주소·전화·홈페이지·남녀 구분·설립·개교일 | `schools.json` (gh-pages) | 페이지 **[업데이트]** 버튼 → NEIS 오픈 API |
 | 올해 학년별 학급 수, 앞으로 90일 학사일정, 양천구 기타 고교 목록 | `schools.json` | 위와 같음 (**NEIS_API_KEY 필요**) |
 | 학생·교사 수, 진학률, 서울대·의약학 실적, 평가·입시 성향, 고입 일정 | `web/curated.json`, `web/index.html` | 손으로 고쳐 main 에 push (페이지만 다시 게시) |
+| 연·고·성·서·한·KAIST 합격 건수 (`schools[].major`: y·b(기준)·src·u{연,고,서강,성,한,KAIST,POSTECH}·note) | `web/curated.json` | 학교·언론 공개 자료를 손으로 옮김. 없는 학교는 `major` 생략 → '공개 자료 없음' |
 | 학교알리미 공시 원본(선택) | `raw_schoolinfo/apiType_*.json` | `SCHOOLINFO_API_KEY` 가 있으면 저장만 함 |
 
 ## 업데이트 버튼 동작

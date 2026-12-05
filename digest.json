@@ -1,0 +1,23 @@
+{
+ "daily_market-brief": {
+  "updated": "2026-12-04T08:12:00+09:00",
+  "status": "success"
+ },
+ "daily_ai-news": {
+  "updated": "2026-12-05T07:32:00+09:00",
+  "status": "success"
+ },
+ "daily_edu-insight": {
+  "updated": "2026-12-05T07:41:00+09:00",
+  "status": "success"
+ },
+ "daily_baseball-insight": {
+  "updated": "2026-12-05T07:49:00+09:00",
+  "status": "success"
+ },
+ "daily_meal-plan": {
+  "updated": "2026-12-05T06:57:00+09:00",
+  "status": "success"
+ },
+ "_built": "2026-12-05T14:07:55+09:00"
+}

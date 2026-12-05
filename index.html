@@ -1,1 +1,100 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><body style="font-family:-apple-system,sans-serif;padding:20px;line-height:1.8"><title>reports</title><h2>reports</h2><ul><li><a href="daily_ai-news/">daily_ai-news</a> · <a href="daily_ai-news/archive/">지난 리포트</a></li><li><a href="daily_baseball-insight/">daily_baseball-insight</a> · <a href="daily_baseball-insight/archive/">지난 리포트</a></li><li><a href="daily_edu-insight/">daily_edu-insight</a> · <a href="daily_edu-insight/archive/">지난 리포트</a></li><li><a href="daily_market-brief/">daily_market-brief</a> · <a href="daily_market-brief/archive/">지난 리포트</a></li><li><a href="daily_meal-plan/">daily_meal-plan</a> · <a href="daily_meal-plan/archive/">지난 리포트</a></li><li><a href="daily_portfolio-dashboard/">daily_portfolio-dashboard</a> · <a href="daily_portfolio-dashboard/archive/">지난 리포트</a></li><li><a href="research_high-school/">research_high-school</a> · <a href="research_high-school/archive/">지난 리포트</a></li></ul>
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>데일리 리포트</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2330;--sub:#6b7280;--line:#e3e6eb;--card:#fff;--acc:#2563eb;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
+.top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+@media (max-width:480px){.top .date{display:none}}
+.top .date{color:var(--sub);font-size:13px}
+.top .sp{flex:1}
+.top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
+nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;border:0;background:none;color:var(--sub);font:inherit;cursor:pointer;
+  padding:8px 12px 9px;border-bottom:3px solid transparent;text-align:left;line-height:1.2}
+nav button b{display:block;font-size:15px;font-weight:600}
+nav button small{display:block;font-size:11px;margin-top:2px;opacity:.85}
+nav button.on{color:var(--fg);border-bottom-color:var(--acc)}
+nav button.on b{color:var(--acc)}
+nav button .w{color:var(--warn)}
+main{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);display:none}
+iframe.on{display:block}
+.empty{padding:40px 20px;color:var(--sub);text-align:center}
+</style></head>
+<body>
+<header>
+  <div class="top"><h1>데일리 리포트</h1><span class="date" id="today"></span><span class="sp"></span>
+    <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
+    <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a>
+    <a href="https://hanlimy-sinkbig.github.io/research/" target="_blank" rel="noopener">리서치 ↗</a></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script>
+const TABS = [{"id": "daily_market-brief", "label": "시장 브리핑", "icon": "📈", "cycle": "평일", "updated": "2026-12-04T08:12:00+09:00", "status": "success"}, {"id": "daily_ai-news", "label": "AI 뉴스", "icon": "🤖", "cycle": "매일", "updated": "2026-12-05T07:32:00+09:00", "status": "success"}, {"id": "daily_edu-insight", "label": "교육·입시", "icon": "🎓", "cycle": "매일", "updated": "2026-12-05T07:41:00+09:00", "status": "success"}, {"id": "daily_baseball-insight", "label": "야구", "icon": "⚾", "cycle": "매일", "updated": "2026-12-05T07:49:00+09:00", "status": "success"}, {"id": "daily_meal-plan", "label": "오늘의 식단", "icon": "🍚", "cycle": "매일", "updated": "2026-12-05T06:57:00+09:00", "status": "success"}];
+const BUILT = "2026-12-05T14:07:55+09:00";
+const W = ["일","월","화","수","목","금","토"];
+const d0 = new Date();
+document.getElementById("today").textContent =
+  `${d0.getMonth()+1}월 ${d0.getDate()}일 (${W[d0.getDay()]})`;
+
+function when(iso) {
+  if (!iso) return "기록 없음";
+  const t = new Date(iso), now = new Date();
+  const hm = `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`;
+  const tm = hm === "00:00" ? "" : " " + hm;          // 시각 기록이 없는 경우(날짜만)
+  if (t.toDateString() === now.toDateString()) return `오늘${tm}`;
+  return `${t.getMonth()+1}/${t.getDate()}(${W[t.getDay()]})${tm}`;
+}
+function note(t) {
+  if (t.status === "failure") return '<span class="w">⚠ 오늘 실패 · ' + when(t.updated) + '</span>';
+  if (t.status === "skipped") return '휴장 · ' + when(t.updated);
+  return when(t.updated);
+}
+
+const nav = document.getElementById("tabs"), main = document.getElementById("main");
+const frames = {};
+TABS.forEach(t => {
+  const b = document.createElement("button");
+  b.dataset.id = t.id;
+  b.innerHTML = `<b>${t.icon} ${t.label}</b><small>${note(t)}</small>`;
+  b.title = t.status === "failure" ? "오늘 생성에 실패해 마지막으로 만든 리포트를 보여줍니다" : "";
+  b.onclick = () => show(t.id, true);
+  nav.appendChild(b);
+});
+
+function store(k, v) { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; }
+
+function show(id, push) {
+  const t = TABS.find(x => x.id === id) || TABS[0];
+  id = t.id;
+  if (!frames[id]) {
+    const f = document.createElement("iframe");
+    f.src = `${id}/page.html?v=${encodeURIComponent(t.updated || BUILT)}`;
+    f.title = t.label;
+    main.appendChild(f);
+    frames[id] = f;
+  }
+  for (const k in frames) frames[k].classList.toggle("on", k === id);
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+  nav.querySelector(`button[data-id="${id}"]`).scrollIntoView({block: "nearest", inline: "nearest"});
+  document.getElementById("pdf").href = `${id}/latest.pdf`;
+  document.getElementById("arch").href = `${id}/archive/`;
+  document.title = `${t.label} · 데일리 리포트`;
+  if (push && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  store("digest-tab", id);
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1) || store("digest-tab") || TABS[0].id);
+</script>
+</body></html>

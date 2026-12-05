@@ -14,13 +14,13 @@ PDF는 아이패드 단축어 자동화가 받아 아이클라우드 드라이�
 ## 보는 곳
 | 무엇 | 어디 |
 |---|---|
-| 오늘 웹페이지 | https://hanlimy-sinkbig.github.io/reports/daily_market-brief/ |
+| 오늘 웹페이지 | https://hanlimy-sinkbig.github.io/reports/#daily_market-brief (통합 페이지 탭) |
 | 지난 웹페이지 (최근 365일) | https://hanlimy-sinkbig.github.io/reports/daily_market-brief/archive/ |
 | 오늘 PDF | https://hanlimy-sinkbig.github.io/reports/daily_market-brief/latest.pdf |
 | 지난 PDF | 아이클라우드 드라이브 `reports/daily_market-brief/YYYY-MM/MMDD_요일.pdf` |
 
 ## 실행 일정
-- 평일 06:30 KST 예약(`.github/workflows/daily_market-brief.yml`). GitHub 예약 실행은 늦어질 수 있어 보통 7시 전후 완료.
+- 매일 06:30 KST 통합 실행(`.github/workflows/daily_digest.yml`, 주말·휴장일은 스스로 건너뜀). GitHub 예약 실행은 늦어질 수 있어 보통 7시 전후 완료.
 - 한국·미국이 모두 휴장이라 새 데이터가 없으면 건너뜁니다.
 - 수동 실행: 저장소 **Actions → daily_market-brief → Run workflow** (`force` 체크 시 휴장일에도 생성)
 - 선택: 저장소 Settings → Secrets → Actions 에 `ANTHROPIC_API_KEY` 를 넣으면 종목별 뉴스 요약 한 줄 추가

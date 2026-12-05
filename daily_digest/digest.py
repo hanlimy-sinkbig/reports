@@ -1,0 +1,248 @@
+"""데일리 리포트 통합 페이지 만들기
+
+각 리포트 생성기가 _site/<이름>/index.html 을 만든 뒤 이 스크립트를 실행하면
+  - _site/<이름>/index.html (오늘 새로 만든 페이지) → _site/<이름>/page.html 로 옮기고
+    그 자리에는 통합 페이지의 해당 탭으로 보내는 안내 페이지를 둡니다 (옛 주소 유지).
+  - _site/index.html = 상단 탭으로 5개 리포트를 바꿔 보는 통합 페이지
+  - _site/digest.json = 탭마다 마지막 갱신 시각·오늘 실행 결과
+  - 리서치 저장소로 옮긴 페이지(포트폴리오·고교 진학 가이드)의 옛 주소는 새 주소로 보냅니다.
+latest.pdf · latest.json · archive/ 는 그대로 두므로 아이패드 단축어 경로도 바뀌지 않습니다.
+
+사용: python daily_digest/digest.py --site _site
+  오늘 실행 결과는 환경변수 OUTCOME_<이름 대문자, - 는 _>(success/failure)로 받습니다.
+  예: OUTCOME_DAILY_MARKET_BRIEF=failure  (GitHub Actions 의 steps.<id>.outcome)
+"""
+import argparse
+import datetime as dt
+import html
+import json
+import os
+import shutil
+from pathlib import Path
+
+KST = dt.timezone(dt.timedelta(hours=9))
+MARK = '<meta name="digest-redirect" content="1">'
+
+# (폴더, 탭 이름, 아이콘, 실행 주기 안내)
+REPORTS = [
+    ("daily_market-brief", "시장 브리핑", "📈", "평일"),
+    ("daily_ai-news", "AI 뉴스", "🤖", "매일"),
+    ("daily_edu-insight", "교육·입시", "🎓", "매일"),
+    ("daily_baseball-insight", "야구", "⚾", "매일"),
+    ("daily_meal-plan", "오늘의 식단", "🍚", "매일"),
+]
+RESEARCH = "https://hanlimy-sinkbig.github.io/research/"
+MOVED = {   # 리서치 저장소로 옮긴 페이지: 옛 폴더 → 새 주소
+    "daily_portfolio-dashboard": RESEARCH + "portfolio-dashboard/",
+    "research_high-school": RESEARCH + "high-school/",
+}
+
+
+def redirect_tab(name: str) -> str:
+    """옛 주소(/reports/<이름>/)로 들어오면 통합 페이지의 그 탭으로.
+    통합 페이지 안(iframe)에서 열렸다면(예: 지난 리포트의 '← 최신') 셸을 겹쳐 열지 않고 page.html 로."""
+    return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">{MARK}
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>이동 중…</title>
+<script>
+if (window.top !== window.self) location.replace("page.html" + location.search);
+else location.replace("../#{name}");
+</script></head><body style="font-family:-apple-system,sans-serif;padding:24px">
+<a href="../#{name}">데일리 리포트로 이동</a></body></html>
+"""
+
+
+def redirect_url(url: str, label: str) -> str:
+    u = html.escape(url)
+    return f"""<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8">{MARK}
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{label} · 주소 이동</title>
+<meta http-equiv="refresh" content="0; url={u}"><link rel="canonical" href="{u}">
+<script>location.replace({json.dumps(url)} + location.search + location.hash);</script></head>
+<body style="font-family:-apple-system,sans-serif;padding:24px">
+<p>{label} 페이지는 리서치 저장소로 옮겼습니다.</p><p><a href="{u}">{u}</a></p></body></html>
+"""
+
+
+def generated_at(d: Path):
+    """리포트가 latest.json 에 남긴 생성 시각 ('2026-12-05 07:41 KST' 또는 날짜만)"""
+    try:
+        lj = json.loads((d / "latest.json").read_text(encoding="utf-8"))
+        g = str(lj.get("generated") or lj["date"]).replace(" KST", "").strip()
+        return dt.datetime.fromisoformat(g).replace(tzinfo=KST).isoformat()
+    except Exception:
+        return None
+
+
+def is_redirect(p: Path) -> bool:
+    try:
+        return MARK in p.read_text(encoding="utf-8", errors="ignore")[:600]
+    except FileNotFoundError:
+        return False
+
+
+def shell(meta: dict) -> str:
+    tabs = []
+    for name, label, icon, cycle in REPORTS:
+        tabs.append({"id": name, "label": label, "icon": icon, "cycle": cycle, **meta.get(name, {})})
+    data = json.dumps(tabs, ensure_ascii=False)
+    built = meta.get("_built", "")
+    return """<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>데일리 리포트</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1d2330;--sub:#6b7280;--line:#e3e6eb;--card:#fff;--acc:#2563eb;--warn:#b45309}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
+.top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+@media (max-width:480px){.top .date{display:none}}
+.top .date{color:var(--sub);font-size:13px}
+.top .sp{flex:1}
+.top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
+nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;border:0;background:none;color:var(--sub);font:inherit;cursor:pointer;
+  padding:8px 12px 9px;border-bottom:3px solid transparent;text-align:left;line-height:1.2}
+nav button b{display:block;font-size:15px;font-weight:600}
+nav button small{display:block;font-size:11px;margin-top:2px;opacity:.85}
+nav button.on{color:var(--fg);border-bottom-color:var(--acc)}
+nav button.on b{color:var(--acc)}
+nav button .w{color:var(--warn)}
+main{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);display:none}
+iframe.on{display:block}
+.empty{padding:40px 20px;color:var(--sub);text-align:center}
+</style></head>
+<body>
+<header>
+  <div class="top"><h1>데일리 리포트</h1><span class="date" id="today"></span><span class="sp"></span>
+    <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
+    <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a>
+    <a href="__RESEARCH__" target="_blank" rel="noopener">리서치 ↗</a></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script>
+const TABS = __DATA__;
+const BUILT = "__BUILT__";
+const W = ["일","월","화","수","목","금","토"];
+const d0 = new Date();
+document.getElementById("today").textContent =
+  `${d0.getMonth()+1}월 ${d0.getDate()}일 (${W[d0.getDay()]})`;
+
+function when(iso) {
+  if (!iso) return "기록 없음";
+  const t = new Date(iso), now = new Date();
+  const hm = `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`;
+  const tm = hm === "00:00" ? "" : " " + hm;          // 시각 기록이 없는 경우(날짜만)
+  if (t.toDateString() === now.toDateString()) return `오늘${tm}`;
+  return `${t.getMonth()+1}/${t.getDate()}(${W[t.getDay()]})${tm}`;
+}
+function note(t) {
+  if (t.status === "failure") return '<span class="w">⚠ 오늘 실패 · ' + when(t.updated) + '</span>';
+  if (t.status === "skipped") return '휴장 · ' + when(t.updated);
+  return when(t.updated);
+}
+
+const nav = document.getElementById("tabs"), main = document.getElementById("main");
+const frames = {};
+TABS.forEach(t => {
+  const b = document.createElement("button");
+  b.dataset.id = t.id;
+  b.innerHTML = `<b>${t.icon} ${t.label}</b><small>${note(t)}</small>`;
+  b.title = t.status === "failure" ? "오늘 생성에 실패해 마지막으로 만든 리포트를 보여줍니다" : "";
+  b.onclick = () => show(t.id, true);
+  nav.appendChild(b);
+});
+
+function store(k, v) { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; }
+
+function show(id, push) {
+  const t = TABS.find(x => x.id === id) || TABS[0];
+  id = t.id;
+  if (!frames[id]) {
+    const f = document.createElement("iframe");
+    f.src = `${id}/page.html?v=${encodeURIComponent(t.updated || BUILT)}`;
+    f.title = t.label;
+    main.appendChild(f);
+    frames[id] = f;
+  }
+  for (const k in frames) frames[k].classList.toggle("on", k === id);
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+  nav.querySelector(`button[data-id="${id}"]`).scrollIntoView({block: "nearest", inline: "nearest"});
+  document.getElementById("pdf").href = `${id}/latest.pdf`;
+  document.getElementById("arch").href = `${id}/archive/`;
+  document.title = `${t.label} · 데일리 리포트`;
+  if (push && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  store("digest-tab", id);
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1) || store("digest-tab") || TABS[0].id);
+</script>
+</body></html>
+""".replace("__DATA__", data).replace("__BUILT__", built).replace("__RESEARCH__", RESEARCH)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="데일리 리포트 통합 페이지")
+    ap.add_argument("--site", default="_site")
+    args = ap.parse_args(argv)
+    site = Path(args.site)
+    now = dt.datetime.now(KST).replace(microsecond=0)
+
+    meta_path = site / "digest.json"
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except Exception:
+        meta = {}
+
+    for name, label, _, _ in REPORTS:
+        d = site / name
+        idx, page = d / "index.html", d / "page.html"
+        outcome = os.environ.get("OUTCOME_" + name.replace("-", "_").upper(), "")
+        fresh = idx.exists() and not is_redirect(idx)
+        m = meta.get(name, {})
+        if fresh:
+            shutil.move(idx, page)
+            m["updated"] = generated_at(d) or now.isoformat()
+        if not page.exists():
+            d.mkdir(parents=True, exist_ok=True)
+            page.write_text(f'<!DOCTYPE html><meta charset="utf-8"><body style="font-family:sans-serif;'
+                            f'padding:40px;color:#888;text-align:center">{label} 리포트가 아직 없습니다.',
+                            encoding="utf-8")
+        if outcome == "failure":
+            m["status"] = "failure"
+        elif outcome == "success" and not fresh:
+            m["status"] = "skipped"            # 시장 브리핑: 주말·한미 동시 휴장
+        elif outcome or fresh:
+            m["status"] = "success"
+        meta[name] = m
+        idx.write_text(redirect_tab(name), encoding="utf-8")
+        print(f"{name:24s} {'새 페이지' if fresh else '이전 페이지 유지':10s} {outcome or '-'}")
+
+    for old, url in MOVED.items():
+        d = site / old
+        if d.exists():
+            shutil.rmtree(d)
+        d.mkdir(parents=True)
+        label = "포트폴리오 대시보드" if "portfolio" in old else "고등학교 진학 가이드"
+        page = redirect_url(url, label)
+        (d / "index.html").write_text(page, encoding="utf-8")
+        print(f"{old:24s} → {url}")
+    for gone in ("weekly_edu-insight",):
+        shutil.rmtree(site / gone, ignore_errors=True)
+
+    meta["_built"] = now.isoformat()
+    meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
+    (site / "index.html").write_text(shell(meta), encoding="utf-8")
+    (site / ".nojekyll").touch()
+    print("통합 페이지:", site / "index.html")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,115 @@
+# 데일리 리포트 5종(시장 브리핑·AI 뉴스·교육·입시·야구·오늘의 식단)을 한 번에 만들고
+# 상단 탭으로 바꿔 보는 통합 페이지(https://hanlimy-sinkbig.github.io/reports/)로 게시합니다.
+#  - 매일 06:30 KST 예약 (GitHub 예약 실행은 수십 분 늦어질 수 있음)
+#  - 시장 브리핑은 주말·한미 동시 휴장일에 스스로 건너뛰고 직전 리포트를 그대로 보여줍니다.
+#  - 리포트 하나가 실패해도 나머지는 게시합니다. 실패한 탭은 마지막 리포트를 보여주고 ⚠ 표시,
+#    작업은 맨 끝에 실패로 끝나 GitHub이 실패 메일을 보냅니다.
+#  - Actions 탭 → daily_digest → Run workflow 로 수동 실행 가능
+name: daily_digest
+
+on:
+  schedule:
+    - cron: "30 21 * * *"     # UTC 매일 21:30 = KST 매일 06:30 (겨울 미국 마감 06:00 이후)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "시장 브리핑을 주말·휴장일에도 강제 생성"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:            # gh-pages 를 쓰는 작업은 순서대로
+  group: gh-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 기존 게시본 가져오기 (지난 리포트·누적 자료 유지)
+        run: |
+          git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" _site \
+            && rm -rf _site/.git || mkdir -p _site
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: daily_*/requirements.txt
+
+      - name: 한글 폰트 · 패키지 설치
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk
+          for r in daily_*/requirements.txt; do pip install -q -r "$r"; done
+
+      - name: 📈 시장 브리핑
+        id: market
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 선택(없어도 동작)
+        run: |
+          python daily_market-brief/market_brief.py --layout site --outdir _site/daily_market-brief \
+            ${{ inputs.force && '--force' || '' }}
+
+      - name: 🤖 AI 뉴스
+        id: ai
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 선택(없어도 동작)
+        run: python daily_ai-news/ai_news.py --outdir _site/daily_ai-news
+
+      - name: 🎓 교육·입시
+        id: edu
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python daily_edu-insight/edu_insight.py --outdir _site/daily_edu-insight
+
+      - name: ⚾ 야구
+        id: baseball
+        continue-on-error: true
+        timeout-minutes: 15
+        run: python daily_baseball-insight/baseball_insight.py --outdir _site/daily_baseball-insight
+
+      - name: 🍚 오늘의 식단
+        id: meal
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          MEAL_LOG_ID: ${{ secrets.MEAL_LOG_ID }}   # 구글 드라이브 '은형/식사기록.xlsx' 파일 ID (없으면 기록 없이 추천)
+        run: python daily_meal-plan/meal_plan.py --outdir _site/daily_meal-plan
+
+      - name: 통합 페이지 만들기
+        env:
+          OUTCOME_DAILY_MARKET_BRIEF: ${{ steps.market.outcome }}
+          OUTCOME_DAILY_AI_NEWS: ${{ steps.ai.outcome }}
+          OUTCOME_DAILY_EDU_INSIGHT: ${{ steps.edu.outcome }}
+          OUTCOME_DAILY_BASEBALL_INSIGHT: ${{ steps.baseball.outcome }}
+          OUTCOME_DAILY_MEAL_PLAN: ${{ steps.meal.outcome }}
+        run: python daily_digest/digest.py --site _site
+
+      - name: GitHub Pages 게시 (gh-pages, 이력 없이 덮어쓰기)
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: ./_site
+          force_orphan: true
+          user_name: github-actions[bot]
+          user_email: 41898282+github-actions[bot]@users.noreply.github.com
+          commit_message: daily_digest
+
+      - name: 실패한 리포트 알림
+        if: contains(join(steps.*.outcome, ','), 'failure')
+        run: |
+          echo "market=${{ steps.market.outcome }} ai=${{ steps.ai.outcome }} edu=${{ steps.edu.outcome }} baseball=${{ steps.baseball.outcome }} meal=${{ steps.meal.outcome }}"
+          echo "::error::일부 리포트 생성에 실패했습니다(해당 탭은 마지막 리포트 표시). 위 단계 로그를 확인하세요."
+          exit 1

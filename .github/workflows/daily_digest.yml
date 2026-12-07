@@ -85,6 +85,7 @@ jobs:
         timeout-minutes: 15
         env:
           MEAL_LOG_ID: ${{ secrets.MEAL_LOG_ID }}   # 구글 드라이브 '은형/식사기록.xlsx' 파일 ID (없으면 기록 없이 추천)
+          KAMIS_SERVICE_KEY: ${{ secrets.KAMIS_SERVICE_KEY }}   # 공공데이터포털 농산물 가격 인증키(Decoding) (없으면 가격 없이 추천)
         run: python daily_meal-plan/meal_plan.py --outdir _site/daily_meal-plan
 
       - name: 통합 페이지 만들기

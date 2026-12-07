@@ -34,6 +34,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import meal_data as M  # noqa: E402
 import meal_log as L  # noqa: E402
+import meal_price as P  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
@@ -107,6 +108,10 @@ def plan_month(year: int, month: int, theme: str, variant: int = 0) -> list[list
         date = dt.date(year, month, day)
         wd = date.weekday()
         ate, mult = HIST.context(date)                      # 최근 7일에 먹은 메뉴·좋아한/별로인 메뉴·많이 먹은 종류
+        if PRICE_BOOST and PRICE_FROM <= date < PRICE_TO:   # 이번 주 싼 재료가 든 메뉴를 더 자주
+            mult = dict(mult)
+            for i, f in PRICE_BOOST.items():
+                mult[i] = mult.get(i, 1.0) * f
         avoid = {i for r in recent for i in r} | ate
         dlv_day = theme != "밀키트" and (theme == "배달맛집" or wd in (4, 5) or rng.random() < 0.15)
         picks: list[int] = []
@@ -151,6 +156,68 @@ def plan_month(year: int, month: int, theme: str, variant: int = 0) -> list[list
 
 
 LOG_STATE = "off"            # off: 파일 ID 없음 · ok: 읽음 · fail: 못 읽음
+PRICES: dict | None = None   # meal_price.analyze 결과
+PRICE_STATE = "off"          # off: 키 없음 · ok · fail
+PRICE_BOOST: dict[int, float] = {}
+PRICE_FROM = PRICE_TO = dt.date(2000, 1, 1)
+
+
+def get_json(url, params):
+    def once():
+        r = requests.get(url, params=params, timeout=30, headers=UA)
+        r.raise_for_status()
+        try:
+            return r.json()
+        except ValueError:
+            raise RuntimeError("JSON 이 아닌 응답: " + r.text[:160].replace("\n", " "))
+    return NR.retry(once, "농산물 가격(KAMIS)")
+
+
+def load_prices(now: dt.datetime, out: Path, demo: bool) -> None:
+    global PRICES, PRICE_STATE, PRICE_BOOST, PRICE_FROM, PRICE_TO
+    try:
+        if demo:
+            PRICES = P.demo(M.DISHES)
+        else:
+            k = P.key()
+            if not k or requests is None:
+                log("농산물 가격: KAMIS_SERVICE_KEY 없음 → 가격 없이 추천")
+                return
+            rows = P.fetch(get_json, k)
+            (out / "prices_sample.json").write_text(json.dumps({"keys": list(rows[0]), "rows": rows[:3], "n": len(rows)},
+                                                               ensure_ascii=False, indent=1), encoding="utf-8")
+            PRICES = P.analyze(rows, M.DISHES)
+        PRICE_STATE = "ok"
+        PRICE_BOOST = P.boost(PRICES)
+        PRICE_FROM = now.date()
+        PRICE_TO = now.date() + dt.timedelta(days=P.BOOST_DAYS)
+        log(f"농산물 가격: 품목 {PRICES['n_items']}개 · 싼 재료 {len(PRICES['cheap'])}개 · 가중 메뉴 {len(PRICE_BOOST)}개")
+    except Exception as e:  # noqa: BLE001
+        PRICE_STATE = "fail"
+        log(f"농산물 가격 실패: {e}")
+        NR.fail("농산물 가격(KAMIS)", e)
+
+
+def week_mix(today: dt.date, weeks: int = 6) -> list[dict]:
+    """식사 기록 → 주별 고기·생선·채소·기타 개수 (월요일 시작, 이번 주 포함)"""
+    if not HIST.days:
+        return []
+    mon = today - dt.timedelta(days=today.weekday())
+    out = []
+    for w in range(weeks - 1, -1, -1):
+        st = mon - dt.timedelta(days=7 * w)
+        c = {"meat": 0, "fish": 0, "veg": 0, "etc": 0, "unk": 0}
+        for d, rec in HIST.days.items():
+            if not (st <= d < st + dt.timedelta(days=7)) or d >= today:
+                continue
+            for m in rec["meals"]:
+                if m["i"] is None:
+                    c["unk"] += 1
+                    continue
+                tg = set(M.DISHES[m["i"]]["tags"])
+                c["meat" if "고기" in tg else "fish" if "해산물" in tg else "veg" if tg & {"야채", "채식"} else "etc"] += 1
+        out.append({"start": st.isoformat(), **c, "n": sum(c.values()) - c["unk"]})
+    return out
 
 
 def load_history() -> None:
@@ -277,6 +344,7 @@ def build_data(now: dt.datetime, news: list[dict]) -> dict:
         "plans": build_plans(now), "news": news,
         "ctx": build_ctx(now),
         "log": HIST.by_date(), "logsum": HIST.summary(now.date()) if HIST.days else None, "logon": LOG_STATE,
+        "prices": PRICES, "pricestate": PRICE_STATE, "boostdays": P.BOOST_DAYS, "mix": week_mix(now.date()),
     }
 
 
@@ -377,6 +445,20 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .btns a{text-decoration:none;font-size:13.5px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:999px;padding:6px 12px}
 .other{font-size:13px;color:var(--text-muted);margin:16px 0 0}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
+.card h3{font-size:16px;margin:0 0 10px}
+.pr{display:grid;grid-template-columns:minmax(64px,auto) 1fr auto;gap:2px 10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border)}
+.pr:last-child{border-bottom:none}.pr b{font-size:14.5px}.pr .u{font-size:11.5px;color:var(--text-muted)}
+.pr .c{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pr .c.dn2{color:var(--home)}.pr .c.up2{color:var(--sun)}
+.pr .ds{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}.pr .ds .dish{width:auto;font-size:12px;padding:2px 7px}
+.pr .sub{font-size:12px;color:var(--text-muted);text-align:right}
+.mixrow{display:grid;grid-template-columns:62px 1fr 34px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
+.mixrow .bar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:var(--surface-0)}
+.mixrow .bar i{display:block;height:100%}.mixrow .n{color:var(--text-muted);text-align:right;font-variant-numeric:tabular-nums}
+.mixrow.cur .w{font-weight:700;color:var(--accent)}
+.mixlg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:8px}.mixlg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.mixnote{font-size:12.5px;color:var(--text-secondary);margin-top:8px;line-height:1.6}
+.cheapt{font-size:11.5px;border-radius:999px;padding:0 7px;background:var(--accent-soft);color:var(--home);border:1px solid transparent}
 </style></head><body><div class="wrap">
 <header><div><h1>이번달 식단 추천</h1>
 <div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></div>
@@ -403,7 +485,12 @@ __DEMO__
   <div class="cal" id="cal"></div>
  </div></section>
 
-<section id="s3"><h2><span class="num">④</span>오늘의 음식 뉴스</h2>
+<section id="s4"><h2><span class="num">④</span>장보기·식사 균형</h2>
+ <div class="grid2">
+  <div class="card"><h3>💰 이번 주 싼 재료 <span class="muted" id="pdate"></span></h3><div id="cheap"></div></div>
+  <div class="card"><h3>🍽️ 주간 식사 균형 <span class="muted">— 식사 기록 기준</span></h3><div id="mix"></div></div>
+ </div></section>
+<section id="s3"><h2><span class="num">⑤</span>오늘의 음식 뉴스</h2>
  <div class="card"><ol class="news" id="news"></ol></div></section>
 
 <footer>메뉴를 누르면 레시피·밀키트 주문·배달 음식점을 볼 수 있습니다. 배달 프랜차이즈는 동네마다 가맹점 유무가 다르니 지도·배달앱에서 확인하세요.
@@ -415,6 +502,7 @@ const D=__DATA__;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const EMO=['🍳','📦','🛵'],MODE=['집밥','밀키트','배달'],WD='일월화수목금토';
 const months=Object.keys(D.plans).sort();
+const CHEAPBY={};((D.prices||{}).cheap||[]).forEach(c=>c.dishes.forEach(i=>(CHEAPBY[i]=CHEAPBY[i]||[]).push(c)));
 let sel=[],mi=0,NV=1,vsel=0;   // sel: 고른 테마들 (여러 개면 AND)
 try{NV=D.plans[months[0]]['전체'].length;vsel=Math.min(NV-1,+(localStorage.getItem('meal-variant')||0))||0;}catch(e){}
 // 지난 날짜는 기본 세트(0번), 오늘부터는 고른 세트
@@ -529,7 +617,8 @@ function blkDlv(d,main){const x=d.dl,map=s=>'https://map.naver.com/p/search/'+q(
  <li>프랜차이즈는 가맹점마다 배달 지역이 달라 앱에서 주소를 먼저 확인하세요.</li></ol></div>`;}
 function openDish(i,m){const d=D.dishes[i];
  document.getElementById('dt').textContent=d.n;
- document.getElementById('dtags').innerHTML=d.t.map(t=>`<span>#${esc(t)}</span>`).join('')+(d.kit?'<span>#밀키트</span>':'')+(d.dl?'<span>#배달가능</span>':'');
+ document.getElementById('dtags').innerHTML=d.t.map(t=>`<span>#${esc(t)}</span>`).join('')+(d.kit?'<span>#밀키트</span>':'')+(d.dl?'<span>#배달가능</span>':'')+
+  ((CHEAPBY[i]||[]).length?`<span class="cheapt">💰 싼 재료 ${CHEAPBY[i].map(c=>esc(c.item)+' '+c.base+'%').join(', ')}</span>`:'');
  const blocks={0:()=>blkHome(d,m===0),1:()=>d.kit?blkKit(d,m===1):'',2:()=>d.dl?blkDlv(d,m===2):''};
  const order=[m,...[0,1,2].filter(x=>x!==m)];
  const parts=order.map(x=>blocks[x]()).filter(Boolean);
@@ -554,6 +643,35 @@ document.getElementById('regen').onclick=()=>setV((vsel+1)%NV);
 document.getElementById('vreset').onclick=()=>setV(0);
 document.getElementById('alltog').onclick=()=>{const b=document.getElementById('allbody'),t=document.getElementById('alltog');
  b.hidden=!b.hidden;t.textContent=b.hidden?'펼치기 ▾':'접기 ▴';if(b.hidden)document.getElementById('sall').scrollIntoView({block:'nearest'});t.setAttribute('aria-expanded',String(!b.hidden));renderAll();};
+// 이번 주 싼 재료
+(function(){const el=document.getElementById('cheap'),PR=D.prices;
+ if(D.pricestate!=='ok'||!PR){el.innerHTML=`<p class="muted">${D.pricestate==='fail'?'<b>데이터 없음</b> — 오늘은 농산물 가격을 가져오지 못해 가격 없이 추천했습니다.':'농산물 가격(KAMIS) 인증키가 연결되면 1개월 전보다 싸진 재료와 그 재료로 만드는 메뉴를 보여 줍니다.'}</p>`;return;}
+ document.getElementById('pdate').textContent=PR.date?`(${PR.date} 소매가 기준)`:'';
+ const pct=v=>v==null?'':(v>0?'+':'')+v+'%', won=v=>Math.round(v).toLocaleString()+'원';
+ const row=(x,up)=>`<div class="pr"><b>${esc(x.item)}${x.kind&&x.kind!==x.item?` <span class="u">${esc(x.kind)}</span>`:''}</b>
+  <span class="u">${won(x.p0)}${x.unit?' / '+esc(x.unit):''}</span><span class="c ${up?'up2':'dn2'}">${pct(x.base)}</span>
+  <span class="sub" style="grid-column:1/-1;text-align:left">1주 전 ${pct(x.cw)||'-'} · 1개월 전 ${pct(x.cm)||'-'} · 1년 전 ${pct(x.cy)||'-'}</span>
+  ${!up&&x.dishes.length?`<div class="ds">${x.dishes.slice(0,6).map(i=>`<button class="dish m0" data-i="${i}" data-m="0">${esc(D.dishes[i].n)}</button>`).join('')}${x.n_dishes>6?`<span class="muted">외 ${x.n_dishes-6}개${x.staple?' · 자주 쓰는 재료라 식단 가중은 안 함':''}</span>`:''}</div>`:''}</div>`;
+ el.innerHTML=(PR.cheap.length?PR.cheap.map(x=>row(x,false)).join(''):'<p class="muted">1개월 전보다 싸진 재료가 없습니다.</p>')+
+  (PR.dear.length?`<p class="muted" style="margin:12px 0 2px"><b>비싸진 재료</b></p>`+PR.dear.map(x=>row(x,true)).join(''):'')+
+  `<p class="mixnote">싼 재료가 든 메뉴는 오늘부터 ${D.boostdays}일 동안 식단에 더 자주 나옵니다(재료 하나당 1.3배). 퍼센트는 1개월 전 대비 소매가 · 출처: 한국농수산식품유통공사 KAMIS(공공데이터포털)</p>`;
+})();
+// 주간 식사 균형
+(function(){const el=document.getElementById('mix'),W=D.mix||[];
+ if(!W.length){el.innerHTML='<p class="muted">식사 기록이 쌓이면 주마다 고기·생선·채소 비율을 막대로 보여 줍니다.</p>';return;}
+ const K=[['meat','고기','#c2410c'],['fish','생선·해산물','#2a78d6'],['veg','채소','#2f8f5b'],['etc','기타','#a8a29e']];
+ const md=s=>{const [y,m,d]=s.split('-');return `${+m}/${+d}`};
+ el.innerHTML=W.map((w,k)=>`<div class="mixrow${k===W.length-1?' cur':''}"><span class="w">${k===W.length-1?'이번 주':md(w.start)+'~'}</span>
+  <div class="bar" title="${K.map(([c,l])=>l+' '+w[c]).join(' · ')}">${w.n?K.map(([c,,col])=>w[c]?`<i style="width:${(100*w[c]/w.n).toFixed(1)}%;background:${col}"></i>`:'').join(''):''}</div><span class="n">${w.n}끼</span></div>`).join('')+
+  `<div class="mixlg">${K.map(([,l,c])=>`<span><i style="background:${c}"></i>${l}</span>`).join('')}</div>`;
+ const last=W.slice(-2).reduce((a,w)=>{K.forEach(([c])=>a[c]=(a[c]||0)+w[c]);a.n+=w.n;return a},{n:0}), notes=[];
+ if(last.n>=4){const pm=Math.round(100*last.meat/last.n),pf=Math.round(100*last.fish/last.n),pv=Math.round(100*last.veg/last.n);
+  notes.push(`최근 2주: 고기 ${pm}% · 생선 ${pf}% · 채소 ${pv}%`);
+  if(pm>40)notes.push('고기가 많은 편이라 고기 메뉴를 줄여서 추천합니다(최근 2주 40% 넘으면 0.6배).');
+  if(pf<15)notes.push('생선·해산물이 적어요 — 💰 싼 재료에 생선이 있으면 이번 주에 넣어 보세요.');}
+ else notes.push('메뉴와 연결된 기록이 4끼 이상 쌓이면 비율 해석을 보여 줍니다.');
+ el.innerHTML+=`<div class="mixnote">${notes.map(esc).join('<br>')}</div>`;
+})();
 renderLog();renderThemes();renderV();renderCal();renderAll();
 </script></body></html>
 """
@@ -663,6 +781,10 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
                 t(f"{k}. {s}", 8.3, ind=0.01, lh=0.0148, w=102)
             y[0] -= 0.012
         y[0] -= 0.01
+        if d.get("prices") and d["prices"].get("cheap"):
+            t(f"이번 주 싼 재료 (1개월 전 대비 소매가 · {d['prices'].get('date', '')})", 11, bold=True, lh=0.022)
+            t(" · ".join(f"{c['item']} {c['base']:+g}%" for c in d["prices"]["cheap"]), 8.6, ACC, ind=0.01, lh=0.016, w=102)
+            y[0] -= 0.01
         t("오늘의 음식 뉴스", 13, bold=True, lh=0.025)
         for k, n in enumerate(d["news"], 1):
             t(f"{k}. {n['title']}", 8.6, ind=0.01, lh=0.0158, w=102, url=n["link"] or None)
@@ -708,7 +830,15 @@ def main(argv=None):
         HIST, LOG_STATE = L.History.from_xlsx(Path(a.log_file).read_bytes()), "ok"
     elif not a.demo:
         load_history()
+    else:   # 데모: 가상 식사 기록 3주치
+        rng = random.Random(7)
+        days = {}
+        for k in range(1, 22):
+            dd = now.date() - dt.timedelta(days=k)
+            days[dd] = {"meals": [{"t": "데모", "i": rng.randrange(len(M.DISHES))} for _ in range(2)], "like": set(), "dislike": set()}
+        HIST, LOG_STATE = L.History(days), "ok"
     news = demo_news() if a.demo else fetch_news()
+    load_prices(now, out, a.demo)
     d = build_data(now, news)
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]

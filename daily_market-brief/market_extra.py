@@ -62,7 +62,14 @@ ECON = [
 ECON_UNTIL = "2027-12-31"     # 이 날짜가 가까워지면 다음 해 일정을 채워 넣으세요
 SCHEDULE_DAYS = 7
 
-SEC_UA = {"User-Agent": "hanlimy-sinkbig reports (hanlimy-sinkbig@users.noreply.github.com)", "Accept-Encoding": "gzip, deflate"}
+SEC_UA = {"User-Agent": "hanlimy-sinkbig reports hanlimy-sinkbig@users.noreply.github.com", "Accept-Encoding": "gzip, deflate"}
+# 티커 → SEC CIK (www.sec.gov 의 전체 목록이 막힐 때 씀. 받은 자료의 tickers 로 한 번 더 확인)
+CIK = {"AAPL": 320193, "MSFT": 789019, "NVDA": 1045810, "AVGO": 1730168, "ORCL": 1341439, "AMD": 2488, "CRM": 1108524,
+       "ADBE": 796343, "CSCO": 858877, "QCOM": 804328, "MU": 723125, "INTC": 50863, "GOOGL": 1652044, "META": 1326801,
+       "NFLX": 1065280, "TMUS": 1283699, "AMZN": 1018724, "TSLA": 1318605, "HD": 354950, "MCD": 63908, "NKE": 320187,
+       "JPM": 19617, "V": 1403161, "MA": 1141391, "BAC": 70858, "GS": 886982, "LLY": 59478, "UNH": 731766, "JNJ": 200406,
+       "ABBV": 1551152, "MRK": 310158, "GE": 40545, "CAT": 18230, "BA": 12927, "RTX": 101829, "WMT": 104169, "COST": 909832,
+       "PG": 80424, "KO": 21344, "XOM": 34088, "CVX": 93410, "NEE": 753308, "LIN": 1707925, "PLD": 1045609}
 SEC_FORMS = {"8-K", "10-K", "10-Q", "6-K", "S-1", "SC 13D", "SC 13G", "DEF 14A", "20-F"}
 SEC_ITEMS = {"1.01": "주요 계약", "1.02": "계약 해지", "2.01": "인수·매각 완료", "2.02": "실적 발표", "2.03": "채무 발생",
              "2.05": "구조조정", "2.06": "손상", "3.01": "상장 관련", "5.02": "임원 변경", "5.03": "정관 변경",
@@ -127,8 +134,13 @@ def week_schedule(now: dt.datetime, earnings: list[dict]) -> dict:
 # ---------------------------------------------------------------- SEC
 def sec_filings(get, tickers: dict, days: int = FILING_DAYS) -> list[dict]:
     """tickers: {티커: 이름}. 최근 days일 주요 서식만."""
-    m = get("https://www.sec.gov/files/company_tickers.json", SEC_UA).json()
-    cik = {v["ticker"].upper(): int(v["cik_str"]) for v in m.values()}
+    cik = dict(CIK)
+    try:
+        m = get("https://www.sec.gov/files/company_tickers.json", SEC_UA).json()
+        cik.update({v["ticker"].upper(): int(v["cik_str"]) for v in m.values()})
+    except Exception as e:  # noqa: BLE001
+        log(f"SEC 티커 목록 못 받음 → 내장 목록 사용: {str(e)[:80]}")
+    fails = []
     cut = (dt.date.today() - dt.timedelta(days=days)).isoformat()
 
     def one(t):
@@ -138,8 +150,11 @@ def sec_filings(get, tickers: dict, days: int = FILING_DAYS) -> list[dict]:
         time.sleep(0.15)   # SEC 요청 제한(초당 10회) 아래로
         try:
             js = get(f"https://data.sec.gov/submissions/CIK{c:010d}.json", SEC_UA).json()
-        except Exception:  # noqa: BLE001
+        except Exception as e:  # noqa: BLE001
+            fails.append(str(e)[:80])
             return []
+        if js.get("tickers") and t.upper().replace(".", "-") not in [x.upper() for x in js["tickers"]]:
+            return []   # CIK 가 다른 회사면 버림
         r = js.get("filings", {}).get("recent", {})
         out = []
         for i, form in enumerate(r.get("form", [])):
@@ -157,6 +172,8 @@ def sec_filings(get, tickers: dict, days: int = FILING_DAYS) -> list[dict]:
         return out
     with ThreadPoolExecutor(max_workers=4) as ex:
         res = [f for lst in ex.map(one, list(tickers)) for f in lst]
+    if fails and len(fails) >= len(tickers) // 2:
+        raise RuntimeError(f"SEC 제출 목록 {len(fails)}곳 실패: {fails[0]}")
     res.sort(key=lambda f: (f["date"], f["hot"]), reverse=True)
     log(f"SEC 공시: {len(res)}건")
     return res

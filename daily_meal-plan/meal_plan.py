@@ -165,7 +165,8 @@ PRICE_FROM = PRICE_TO = dt.date(2000, 1, 1)
 def get_json(url, params):
     def once():
         r = requests.get(url, params=params, timeout=30, headers=UA)
-        r.raise_for_status()
+        if r.status_code >= 400:   # 공공데이터포털은 오류 이유를 본문에 담아 줌
+            raise RuntimeError(f"HTTP {r.status_code} {re.sub(r'\s+', ' ', r.text)[:200]}")
         try:
             return r.json()
         except ValueError:

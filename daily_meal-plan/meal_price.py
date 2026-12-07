@@ -18,7 +18,8 @@ import datetime as dt
 import os
 import re
 
-URL = "https://apis.data.go.kr/B552845/recent"
+URL = "https://apis.data.go.kr/B552845/recent/price"     # 같은 기관의 '일별' API 가 /perDay/price 형식
+URLS = [URL, "https://apis.data.go.kr/B552845/recent"]
 CHEAP_N, DEAR_N = 10, 5
 BOOST_PER_ITEM, BOOST_MAX = 0.3, 1.8     # 싼 재료 하나당 +30%, 최대 1.8배
 BOOST_DAYS = 7                            # 오늘부터 며칠치 식단에 반영
@@ -65,8 +66,19 @@ def key() -> str:
 
 def fetch(get_json, svc_key: str, max_pages: int = 10) -> list[dict]:
     rows: list[dict] = []
+    url, errs = None, []
+    for u in URLS:   # 호출 주소 확인 (명세에 기능 경로가 안 나와 둘 다 시도)
+        try:
+            js = get_json(u, {"serviceKey": svc_key, "pageNo": 1, "numOfRows": 1000, "returnType": "JSON"})
+            url = u
+            break
+        except Exception as e:  # noqa: BLE001
+            errs.append(f"{u.rsplit('/B552845', 1)[1]}: {str(e)[:160]}")
+    if not url:
+        raise RuntimeError(" / ".join(errs))
     for page in range(1, max_pages + 1):
-        js = get_json(URL, {"serviceKey": svc_key, "pageNo": page, "numOfRows": 1000, "returnType": "JSON"})
+        if page > 1:
+            js = get_json(url, {"serviceKey": svc_key, "pageNo": page, "numOfRows": 1000, "returnType": "JSON"})
         body = (js.get("response") or js).get("body") or {}
         items = body.get("items") or []
         if isinstance(items, dict):

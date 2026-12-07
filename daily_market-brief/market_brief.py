@@ -863,6 +863,8 @@ h3{font-size:16px;margin:0 0 6px}
 .card{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:16px}
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))}
+.grid>*{min-width:0}  /* 넓은 차트가 칸을 밀어내지 않게 */
+.chart{overflow:hidden}  /* 차트가 옆 카드로 넘쳐 그려지지 않게 */
 .tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));margin-bottom:14px}
 .tile{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:10px 12px}
 .tile .lab{font-size:12px;color:var(--text-secondary)}
@@ -1155,6 +1157,17 @@ D.key_stocks.forEach((k,i)=>{
   document.getElementById(`pl-${i}`).innerHTML = '최근 1개월 성과(시작=100): ' + keys.map((t,j)=>
     `<span style="color:${C.s[j % C.s.length]}">━</span> ${esc(P.perf[t].name)}`).join(' &nbsp;');
 });
+
+// ---------- 차트 크기 맞춤 ----------
+// 카드를 하나씩 붙이며 바로 그리면, 첫 카드가 혼자 있을 때(auto-fit 그리드) 한 줄 전체 너비로 그려진 뒤
+// 둘째 카드가 붙어 칸이 반으로 줄어도 Plotly는 창 크기 변화가 없으면 다시 그리지 않음 → 옆 카드로 넘쳐 보임.
+// 각 차트 상자의 실제 크기가 바뀔 때마다 다시 맞춤(그리드 재배치·탭 전환·글꼴 로딩 모두 대응).
+if (window.ResizeObserver) {
+  const ro = new ResizeObserver(es => es.forEach(e => {
+    if (e.contentRect.width > 0) Plotly.Plots.resize(e.target);
+  }));
+  document.querySelectorAll('.js-plotly-plot').forEach(g => ro.observe(g));
+}
 </script>
 </body>
 </html>

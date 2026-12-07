@@ -783,6 +783,42 @@ def render_pdf(d: dict, path: Path) -> Path:
         news_block(pg, d["news"]["amateur"]["label"], d["news"]["amateur"]["items"], 8)
         news_block(pg, d["news"]["amateur2"]["label"], d["news"]["amateur2"]["items"], 6)
         pg.close()
+
+        # 4쪽: 계약 현황 · 순위 변화 (2026-12 추가)
+        pg = Page(pdf, "⑥ 계약 현황 · 순위 변화", 4)
+        H = (d.get("ranks") or {}).get("kbo") or []
+        if len(H) >= 3:
+            pg.t(f"KBO 순위 변화 ({H[0]['date']} ~ {H[-1]['date']}, {len(H)}일치)", 9.5, S1, bold=True)
+            ax = pg.fig.add_axes([0.08, pg.y - 0.2, 0.78, 0.18])
+            pal = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#6250d6", "#4fb6c9", "#a0522d", "#8a8a85", "#c43d3d"]
+            for ti, (tm, _, _) in enumerate(H[-1]["rows"]):
+                ys = [next((r[1] for r in h["rows"] if r[0] == tm), None) for h in H]
+                ax.plot(range(len(H)), ys, color=pal[ti % len(pal)], lw=1.8)
+                ax.text(len(H) - 0.6, ys[-1], (d.get("names", {}).get("kbo", {}) or {}).get(tm, tm), fontsize=7, color=pal[ti % len(pal)], va="center")
+            ax.invert_yaxis(); ax.set_yticks(range(1, len(H[-1]["rows"]) + 1)); ax.tick_params(labelsize=6.5)
+            step = max(1, len(H) // 6)
+            ax.set_xticks(range(0, len(H), step)); ax.set_xticklabels([H[i]["date"][5:] for i in range(0, len(H), step)])
+            for sp in ("top", "right"):
+                ax.spines[sp].set_visible(False)
+            pg.y -= 0.23
+        else:
+            pg.t("KBO 순위 변화: 정규시즌이 시작되면 매일 쌓아 그래프로 그립니다.", 8, MUTED)
+            pg.y -= 0.006
+        pg.t(f"스토브리그 계약 현황 (KBO, 최근 {d.get('deal_days', 60)}일 기사 누적)", 9.5, S1, bold=True)
+        for x in (d.get("deals") or [])[:18] or [{"date": "", "teams": [], "kind": "", "amount": "", "title": "아직 모인 계약 기사 없음", "link": ""}]:
+            pg.t(f"{x['date'][5:]}  [{'·'.join(x['teams'])}] {x['kind']} {x['amount']}  — {x['title']}", 7.8, ind=0.01, lh=0.0142, w=108, url=x["link"] or None)
+        pg.y -= 0.008
+        mv = d.get("moves") or {}
+        for key, lab in (("korean", f"코리안리거 이동 (최근 {mv.get('days', 30)}일)"), ("signings", f"MLB FA 영입 (최근 {mv.get('sign_days', 7)}일, 메이저 계약)")):
+            if pg.y < 0.1:
+                break
+            pg.t(lab, 9.5, S1, bold=True)
+            for x in (mv.get(key) or [])[:12] or [{"date": "", "name": "기록 없음", "type": "", "to": "", "from": ""}]:
+                if pg.y < 0.06:
+                    break
+                pg.t(f"{x['date'][5:]}  {x['name']}  {x['type']} {x['to']}" + (f" ← {x['from']}" if x.get("from") else ""), 7.8, ind=0.01, lh=0.0142)
+            pg.y -= 0.008
+        pg.close()
     return path
 
 

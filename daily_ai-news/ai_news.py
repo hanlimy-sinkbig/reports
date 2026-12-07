@@ -1223,6 +1223,31 @@ def render_pdf(data: dict, path: Path) -> Path:
             for x in (wk.get("llm") or wk["insights"]):
                 pg.text("• " + x, size=8.4, indent=0.01, width=102)
             pg.y -= 0.012
+            # 흐름 타임라인 (가로 막대) — 2026-12 추가
+            tops = wk["top"][:7]
+            if tops and pg.y > 0.35:
+                pg.text("흐름 타임라인 (칸 숫자 = 그날 화제도)", size=10, bold=True)
+                gh = 0.028 * len(tops) + 0.03
+                ax = pg.fig.add_axes([0.36, pg.y - gh, 0.56, gh - 0.01])
+                nd = len(wk["days"]); mx = max([1] + [v for t in tops for v in t["series"]])
+                SC = {"확대": NEW, "새 흐름": ACC, "지속": "#1baf7a", "재부상": "#6250d6"}
+                for r, t in enumerate(tops):
+                    col = SC.get(t["status"], MUTED)
+                    on = [v > 0 for v in t["series"]]
+                    if any(on):
+                        fi, la = on.index(True), len(on) - 1 - on[::-1].index(True)
+                        ax.plot([fi, la], [r, r], color=col, lw=1, alpha=0.35)
+                    for k, v in enumerate(t["series"]):
+                        if v:
+                            ax.add_patch(plt.Rectangle((k - 0.45, r - 0.32), 0.9, 0.64, color=col, alpha=0.35 + 0.65 * v / mx, lw=0))
+                            ax.text(k, r, str(v), ha="center", va="center", fontsize=6, color="white", fontweight="bold")
+                    lab = (t.get("label") or t["title"])
+                    pg.fig.text(0.06, pg.y - 0.01 - (r + 0.5) * (gh - 0.01) / len(tops), f"{r + 1}. {lab[:24]}{'…' if len(lab) > 24 else ''}",
+                                fontsize=7, va="center", color=TEXT)
+                ax.set_xlim(-0.6, nd - 0.4); ax.set_ylim(len(tops) - 0.5, -0.5)
+                ax.set_xticks(range(nd)); ax.set_xticklabels([x[5:].replace("-", "/") for x in wk["days"]], fontsize=6.5)
+                ax.set_yticks([]); [ax.spines[sp].set_visible(False) for sp in ("left", "top", "right")]
+                pg.y -= gh + 0.02
             pg.text("이번 주 가장 임팩트 있는 흐름", size=10, bold=True)
             pg.y -= 0.004
             for i, t in enumerate(wk["top"]):
@@ -1236,6 +1261,27 @@ def render_pdf(data: dict, path: Path) -> Path:
                 pg.text(f"{t['note']} · 날짜별 화제도 {days_s}", size=7.4, color=SUB, indent=0.02, lh=0.0135, width=110)
                 pg.y -= 0.006
             mom = [m for m in wk.get("momentum", []) if m["delta"]][:8]
+            H = data.get("heat") or {}
+            if H.get("rows"):   # 기업×날짜 히트맵 — 2026-12 추가
+                if pg.y < 0.32:
+                    pg.close(); pno += 1; pg = Page(pdf, "기업 언급 히트맵 (최근 7일)", pno)
+                pg.y -= 0.008
+                pg.text("최근 7일 기업 언급 히트맵 (이야기 수)", size=10, bold=True)
+                rows = H["rows"][:12]
+                hh = 0.018 * len(rows) + 0.03
+                ax = pg.fig.add_axes([0.16, pg.y - hh, 0.7, hh - 0.01])
+                import numpy as _np
+                M = _np.array([r["vals"] for r in rows], dtype=float)
+                ax.imshow(M, aspect="auto", cmap="Blues", vmin=0, vmax=max(1, M.max()))
+                for i in range(M.shape[0]):
+                    for j in range(M.shape[1]):
+                        if M[i, j]:
+                            ax.text(j, i, int(M[i, j]), ha="center", va="center", fontsize=6,
+                                    color="white" if M[i, j] > M.max() * 0.55 else TEXT)
+                ax.set_yticks(range(len(rows))); ax.set_yticklabels([r["name"] for r in rows], fontsize=7)
+                ax.set_xticks(range(len(H["x"]))); ax.set_xticklabels([x[5:].replace("-", "/") for x in H["x"]], fontsize=6.5)
+                ax.tick_params(length=0); [ax.spines[sp].set_visible(False) for sp in ax.spines]
+                pg.y -= hh + 0.015
             if mom and pg.y > 0.15:
                 pg.y -= 0.008
                 pg.text("기업 언급 변화 (오늘 / 이전 평균)", size=10, bold=True)
@@ -1265,6 +1311,15 @@ def render_pdf(data: dict, path: Path) -> Path:
                     pg.close(); pno += 1; pg = Page(pdf, "공식 발표 (계속)", pno)
                 pg.text(("[NEW] " if o["new"] else "· ") + o["title"], size=8.6, bold=True, url=o["link"])
                 pg.text(f"{o['feed']} · {(o['published'] or '')[:10]}", size=7.2, color=MUTED, indent=0.02, lh=0.014)
+        if data.get("papers"):   # 2026-12 추가
+            if pg.y < 0.2:
+                pg.close(); pno += 1; pg = Page(pdf, "오늘의 논문", pno)
+            pg.y -= 0.008
+            pg.text("■ 오늘의 논문 (Hugging Face Daily Papers, 추천 순)", size=10, bold=True, color=ACC)
+            for p_ in data["papers"]:
+                if pg.y < 0.08:
+                    pg.close(); pno += 1; pg = Page(pdf, "오늘의 논문 (계속)", pno)
+                pg.text(f"▲{p_.get('upvotes', 0)}  {p_['title']}", size=8.4, bold=True, url=p_["link"])
         pg.close()
     return path
 

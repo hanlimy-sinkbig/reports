@@ -66,3 +66,13 @@ NEWS_DAYS = {"amateur": 7, "amateur2": 7, "npb": 3}
 # 일본어 원문 헤드라인 (한국어 기사가 적은 NPB 보완)
 NPB_JA_QUERY = "プロ野球"
 
+# ---------------------------------------------------------------- 계약 현황 (2026-12 추가)
+# MLB: Stats API 거래 기록에서 한국 출생 선수(birthCountry)를 자동으로 골라 최근 MLB_TX_DAYS일 이동을 보여 줌
+MLB_TX_DAYS = 30
+MLB_SIGN_DAYS = 7            # 메이저 계약 FA 영입(마이너 계약 제외) 최근 며칠
+# 출생국이 한국이 아니어도 함께 볼 선수(한국계 등) — MLB 영문 이름 그대로
+KOREAN_EXTRA = ["Dane Dunning", "Rob Refsnyder", "Tommy Edman", "Mitch White", "Jamie Westbrook"]
+# KBO: 공식 계약 자료가 없어 기사 제목에서 '○년 총액 ○억' 같은 계약 내용을 뽑아 최근 KBO_DEAL_KEEP_D일치를 쌓음
+KBO_DEAL_QUERY = "프로야구 FA 계약 OR 재계약 OR 다년계약 OR 트레이드 OR 외국인 선수 계약 억"
+KBO_DEAL_KEEP_D = 60
+

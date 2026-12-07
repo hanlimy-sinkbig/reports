@@ -55,14 +55,15 @@ def log(msg: str) -> None:
 # ---------------------------------------------------------------------------
 # 1. 피드 설정
 # ---------------------------------------------------------------------------
-def gnews(q: str, lang: str) -> str:
-    q = urllib.parse.quote(f"{q} when:1d")
+def gnews(q: str, lang: str, days: int = 1) -> str:
+    q = urllib.parse.quote(f"{q} when:{days}d")
     if lang == "ko":
         return f"https://news.google.com/rss/search?q={q}&hl=ko&gl=KR&ceid=KR:ko"
     return f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en"
 
 
-# (표시 이름, URL, 언어, 종류: news / official / community, 최대 기사 수)
+# (표시 이름, URL, 언어, 종류: news / official / community / papers, 최대 기사 수[, "ai"=AI 관련 제목만])
+#  공식 RSS가 없는 곳(Anthropic·Meta·Microsoft)은 Google News 의 site: 검색으로 공식 사이트 글만 받습니다.
 FEEDS = [
     ("Google News · AI", gnews('"artificial intelligence" OR OpenAI OR Anthropic OR Gemini OR LLM', "en"), "en", "news", 40),
     ("Google News · AI 기업", gnews("OpenAI OR Anthropic OR DeepMind OR Nvidia AI OR Meta AI OR xAI", "en"), "en", "news", 30),
@@ -74,7 +75,20 @@ FEEDS = [
     ("NVIDIA", "https://blogs.nvidia.com/feed/", "en", "official", 10),
     ("Hugging Face", "https://huggingface.co/blog/feed.xml", "en", "official", 10),
     ("Hacker News", "https://hnrss.org/newest?q=AI+OR+LLM+OR+OpenAI+OR+Anthropic+OR+GPT&points=100", "en", "community", 20),
+    # 2026-12 추가: 국내 IT 매체·커뮤니티, 해외 전문 매체, 공식 발표 확대, 논문
+    ("Google News · 전자신문·ZDNet", gnews("(site:etnews.com OR site:zdnet.co.kr) (AI OR 인공지능 OR LLM OR 생성형)", "ko"), "ko", "news", 25),
+    ("GeekNews", "https://news.hada.io/rss/news", "ko", "community", 15, "ai"),
+    ("TechCrunch AI", "https://techcrunch.com/category/artificial-intelligence/feed/", "en", "news", 15),
+    ("MIT Tech Review AI", "https://www.technologyreview.com/topic/artificial-intelligence/feed", "en", "news", 10),
+    ("Anthropic", gnews("site:anthropic.com", "en", 7), "en", "official", 10),
+    ("Meta AI", gnews("site:ai.meta.com", "en", 7), "en", "official", 10),
+    ("Microsoft AI", gnews("site:blogs.microsoft.com AI", "en", 7), "en", "official", 10),
+    ("Hugging Face 오늘의 논문", "https://huggingface.co/api/daily_papers", "en", "papers", 30),
 ]
+PAPERS_WINDOW_D = 3      # 논문: 최근 3일
+_AI_RE = re.compile(r"(?<![A-Za-z])(AI|LLM|GPT|AGI|ML)(?![A-Za-z])|인공지능|생성형|에이전트|머신러닝|딥러닝|챗봇|"
+                    r"openai|anthropic|claude|gemini|llama|deepseek|mistral|copilot|chatgpt|transformer|diffusion|"
+                    r"neural|오픈AI|앤트로픽|클로드|제미나이|딥시크|라마", re.I)
 NEWS_WINDOW_H = 36       # 뉴스·커뮤니티: 최근 36시간
 OFFICIAL_WINDOW_D = 7    # 공식 블로그: 최근 7일
 
@@ -158,10 +172,40 @@ def _clean(s: str, n: int = 260) -> str:
     return s[:n] + ("…" if len(s) > n else "")
 
 
+def fetch_papers(name: str, url: str, limit: int) -> list[dict]:
+    """Hugging Face Daily Papers(JSON): 추천 수 많은 순"""
+    def once():
+        r = requests.get(url, timeout=20, headers=UA)
+        r.raise_for_status()
+        return r.json()
+    try:
+        data = NR.retry(once, f"피드·{name}")
+    except Exception as e:
+        log(f"피드 실패 · {name}: {str(e)[:120]}")
+        NR.fail(f"피드·{name}", e)
+        return []
+    out = []
+    for x in data if isinstance(data, list) else []:
+        pp = x.get("paper") or {}
+        pid, title = pp.get("id") or "", _clean(pp.get("title") or x.get("title") or "", 220)
+        if not pid or not title:
+            continue
+        pub = _parse_date(pp.get("submittedOnDailyAt") or x.get("publishedAt") or "")
+        out.append({"title": title, "link": f"https://huggingface.co/papers/{pid}", "source": name, "feed": name,
+                    "lang": "en", "kind": "papers", "summary": _clean(pp.get("summary") or "", 220),
+                    "published": pub.isoformat() if pub else None, "upvotes": int(pp.get("upvotes") or 0),
+                    "comments": int(x.get("numComments") or 0)})
+    out.sort(key=lambda i: -i["upvotes"])
+    log(f"피드 · {name}: {len(out)}건")
+    return out[:limit]
+
+
 def fetch_feed(feed) -> list[dict]:
-    name, url, lang, kind, limit = feed
+    name, url, lang, kind, limit, *opt = feed
     if requests is None:
         return []
+    if kind == "papers":
+        return fetch_papers(name, url, limit)
     def once():
         r = requests.get(url, timeout=20, headers=UA)
         r.raise_for_status()
@@ -181,11 +225,13 @@ def fetch_feed(feed) -> list[dict]:
         link = _text(it, "link") or _text(it, "guid")
         pub = _parse_date(_text(it, "pubDate", "published", "updated", "date"))
         source = _text(it, "source") or name
-        if kind == "news" and source and title.endswith(" - " + source):
+        if source and title.endswith(" - " + source):
             title = title[: -len(source) - 3]
         summary = _clean(_text(it, "description", "summary", "content"))
         if summary.startswith(title[:30]):  # Google News 는 설명=제목+링크
             summary = ""
+        if "ai" in opt and not _AI_RE.search(title + " " + summary[:200]):
+            continue
         if title and link:
             items.append({"title": title, "link": link, "source": source if kind == "news" else name,
                           "feed": name, "lang": lang, "kind": kind, "summary": summary,
@@ -204,7 +250,8 @@ def collect(now: dt.datetime) -> tuple[list[dict], dict]:
     out = []
     for i in items:
         p = dt.datetime.fromisoformat(i["published"]) if i["published"] else None
-        win = dt.timedelta(days=OFFICIAL_WINDOW_D) if i["kind"] == "official" else dt.timedelta(hours=NEWS_WINDOW_H)
+        win = (dt.timedelta(days=OFFICIAL_WINDOW_D) if i["kind"] == "official" else
+               dt.timedelta(days=PAPERS_WINDOW_D) if i["kind"] == "papers" else dt.timedelta(hours=NEWS_WINDOW_H))
         if p is None or now - p <= win:
             out.append(i)
     return out, status
@@ -766,7 +813,8 @@ def analyze(items: list[dict], history: dict, seen: dict, now: dt.datetime, use_
         it["entities"] = entities_of(it)
         it["key"] = key_of(it)
         it["new"] = it["key"] not in seen
-    news = [i for i in items if i["kind"] != "official"]
+    news = [i for i in items if i["kind"] not in ("official", "papers")]
+    papers = sorted([i for i in items if i["kind"] == "papers"], key=lambda i: -i.get("upvotes", 0))
     official = sorted([i for i in items if i["kind"] == "official"], key=lambda i: i["published"] or "", reverse=True)
     clusters = cluster(news)
 
@@ -785,6 +833,10 @@ def analyze(items: list[dict], history: dict, seen: dict, now: dt.datetime, use_
     days = sorted(history)[-7:]
     top_ents = [e for e, _ in ent_rows[:6]]
     trend = {"x": days, "series": {e: [history[d]["entities"].get(e, 0) for d in days] for e in top_ents}}
+    # 기업×날짜 히트맵: 최근 7일 합계 상위 12개
+    tot = {e: sum(history[d]["entities"].get(e, 0) for d in days) for e in ENTITIES}
+    hm_ents = [e for e, n in sorted(tot.items(), key=lambda x: -x[1]) if n][:12]
+    heat = {"x": days, "rows": [{"name": e, "vals": [history[d]["entities"].get(e, 0) for d in days], "total": tot[e]} for e in hm_ents]}
 
     by_cat = {c: [] for c in CAT_DISPLAY}
     for c in clusters:
@@ -812,7 +864,8 @@ def analyze(items: list[dict], history: dict, seen: dict, now: dt.datetime, use_
         "n_new": sum(1 for c in clusters if any(i["new"] for i in c["items"])),
         "brief": llm_brief(top) if use_llm else None,
         "top": top, "by_cat": by_cat, "official": official[:12],
-        "entities": ent_rows, "categories": cat_count, "trend": trend,
+        "entities": ent_rows, "categories": cat_count, "trend": trend, "heat": heat,
+        "papers": papers[:8],
     }
 
 
@@ -869,6 +922,29 @@ table.mom td,table.mom th{padding:5px 6px;border-bottom:1px solid var(--border);
 table.mom td:first-child,table.mom th:first-child{text-align:left} table.mom th{color:var(--text-secondary);font-weight:500;font-size:12px}
 .up{color:var(--new)} .down{color:var(--accent)}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
+.gantt{display:grid;gap:4px 3px;align-items:center;font-size:13px;grid-template-columns:minmax(130px,2.2fr) repeat(var(--n),minmax(30px,1fr)) auto}
+@media(max-width:600px){.gantt{grid-template-columns:repeat(var(--n),1fr) auto}.gantt .gl{grid-column:1/-1;margin-top:6px}.gantt .g0{display:none}}
+.gantt .gh{font-size:11px;color:var(--text-muted);text-align:center;line-height:1.2}
+.gantt .gh.today{color:var(--text-primary);font-weight:700}
+.gantt .gl{display:flex;gap:6px;align-items:center;min-width:0;padding-right:6px}
+.gantt .gl a{color:var(--text-primary);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.gantt .gl a:hover{text-decoration:underline}
+.gantt .gl .rk{color:var(--accent);font-weight:700;width:14px;flex:none}
+.gantt .gc{height:20px;position:relative}
+.gantt .gc i{position:absolute;inset:3px 0;border-radius:0;background:currentColor}
+.gantt .gc.s i{border-top-left-radius:6px;border-bottom-left-radius:6px;left:2px}.gantt .gc.e i{border-top-right-radius:6px;border-bottom-right-radius:6px;right:2px}
+.gantt .gc.gap i{inset:9px 0;opacity:.35!important}
+.gantt .gc b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+.gantt .gs{font-size:11px;font-weight:650;white-space:nowrap;padding-left:6px}
+table.heat{border-collapse:separate;border-spacing:3px;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.heat th{font-weight:500;color:var(--text-muted);font-size:11px;padding:2px}
+table.heat td{text-align:center;border-radius:4px;padding:5px 2px;min-width:30px}
+table.heat td.n{text-align:left;font-weight:600;white-space:nowrap;padding-right:6px}
+table.heat td.t{color:var(--text-secondary);font-weight:600}
+.paper{padding:9px 0;border-bottom:1px solid var(--border)}.paper:last-child{border-bottom:none}
+.paper a{color:var(--text-primary);text-decoration:none;font-weight:600}.paper a:hover{text-decoration:underline}
+.paper .up{display:inline-block;min-width:42px;font-size:12px;font-weight:700;color:var(--s2);font-variant-numeric:tabular-nums}
+.paper .sum{font-size:12.5px;color:var(--text-secondary);margin:3px 0 0 46px}
 </style></head><body><div class="wrap">
 <header><h1>AI 뉴스 대시보드</h1>
 <div class="meta">생성 __GENERATED__ · 최근 36시간 뉴스 · 공식 블로그 최근 7일 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 대시보드</a></div></header>
@@ -885,6 +961,8 @@ __DEMO__
 <section id="sw"><h2><span class="num">②</span>이번 주 흐름 <span class="muted" id="wk-range"></span></h2>
  <div class="card" style="margin-bottom:14px"><h3>오늘 뉴스는 이번 주 흐름과 어떻게 이어지나</h3><ul class="insight" id="wk-ins" style="margin:0;padding-left:18px"></ul>
   <p class="muted" id="wk-ins-note" style="margin:6px 0 0"></p></div>
+ <div class="card" style="margin-bottom:14px"><h3>흐름 타임라인 <span class="muted">— 이어진 날짜를 가로 막대로, 칸 숫자는 그날 화제도</span></h3>
+  <div style="overflow-x:auto"><div class="gantt" id="wk-gantt" style="min-width:320px"></div></div></div>
  <div class="card" style="margin-bottom:14px"><h3>이번 주 가장 임팩트 있는 흐름</h3><div id="wk-top"></div>
   <p class="muted" style="margin:8px 0 0">임팩트 = 다룬 매체 수 × 2 + 이어진 날 수 × 4 + 하루 최고 화제도 × 0.5 · 막대는 날짜별 화제도(진할수록 많이 다룸) ·
   상태: <span class="flow st-새">새 흐름</span><span class="flow st-확대">확대</span><span class="flow st-지속">지속</span><span class="flow st-재부상">재부상</span><span class="flow st-축소">축소</span><span class="flow st-잠잠">잠잠</span></p></div>
@@ -896,7 +974,8 @@ __DEMO__
   <div class="card"><h3>기업·모델 언급 (이야기 수 기준)</h3><div id="ent" class="chart"></div></div>
   <div class="card"><h3>분야별 이야기 수</h3><div id="cat" class="chart"></div></div>
  </div>
- <div class="card" style="margin-top:14px"><h3>최근 7일 언급 추이 (상위 기업)</h3><div id="trend" class="chart"></div>
+ <div class="card" style="margin-top:14px"><h3>최근 7일 기업 언급 히트맵 <span class="muted">— 진할수록 많이 다룸 (이야기 수)</span></h3>
+  <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
   <div class="muted" id="trend-legend"></div></div>
 </section>
 
@@ -904,9 +983,11 @@ __DEMO__
  <div class="card"><div class="tabs" id="tabs"></div><div id="catlist"></div></div>
 </section>
 
-<section id="s4"><h2><span class="num">⑤</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div></section>
+<section id="s4"><h2><span class="num">⑤</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div>
+ <div class="card" style="margin-top:14px"><h3>오늘의 논문 <span class="muted">— Hugging Face Daily Papers, 추천 많은 순 (최근 3일)</span></h3><div id="papers"></div></div></section>
 
-<footer>출처: Google News, AI타임스, 각 기업 공식 블로그, Hacker News(100점 이상) RSS. 제목·요약 일부와 원문 링크만 싣습니다.
+<footer>출처: Google News(전자신문·ZDNet Korea 포함), AI타임스, TechCrunch, MIT Technology Review, GeekNews(AI 관련 글만), Hacker News(100점 이상),
+ 기업 공식 블로그(OpenAI·Google·NVIDIA·Hugging Face RSS, Anthropic·Meta·Microsoft 는 공식 사이트 글을 Google News로), Hugging Face Daily Papers. 제목·요약 일부와 원문 링크만 싣습니다.
  같은 이야기는 제목 단어 겹침으로 묶어 '매체 수'로 화제도를 셉니다. 자동 생성 자료라 분류가 틀릴 수 있습니다. · ai_news.py</footer>
 </div>
 <script>
@@ -951,6 +1032,23 @@ document.getElementById('top').innerHTML=D.top.map((c,i)=>story(c,i)).join('')||
  document.getElementById('wk-ins-note').textContent=(W.llm&&W.llm.length)?'헤드라인을 바탕으로 AI가 분석했습니다. 세부 사실은 원문을 확인하세요.'
   :'제목 핵심어로 날짜별 기사를 묶어 자동 판정했습니다. 저장소 Secrets에 ANTHROPIC_API_KEY를 넣으면 AI 해설로 바뀝니다.';
  document.getElementById('wk-ins-note').textContent+=W.method==='ai'?' · 사건 묶기: AI(같은 사건이면 표현이 달라도 함께 묶음)':' · 사건 묶기: 제목 핵심어 규칙';
+ (function(){ // 흐름 타임라인 (가로 막대)
+  const SC={'확대':css('--new'),'새 흐름':C.accent,'지속':C.s[2],'재부상':C.s[5],'축소':C.muted,'잠잠':C.muted};
+  const n=W.days.length, mx=Math.max(1,...W.top.flatMap(t=>t.series)), WD=['일','월','화','수','목','금','토'];
+  const el=document.getElementById('wk-gantt');
+  el.style.setProperty('--n',n);
+  let h='<div class="g0"></div>'+W.days.map((d,k)=>`<div class="gh${k===n-1?' today':''}">${k===n-1?'오늘':md(d)}<br>${WD[new Date(d+'T00:00').getDay()]}</div>`).join('')+'<div></div>';
+  W.top.forEach((t,i)=>{
+   const col=SC[t.status]||C.accent, on=t.series.map(v=>v>0), fi=on.indexOf(true), la=on.lastIndexOf(true);
+   h+=`<div class="gl"><span class="rk">${i+1}</span><a href="${esc(t.link)}" target="_blank" rel="noopener" title="${esc(t.label||t.title)}">${esc(t.label||t.title)}</a></div>`;
+   t.series.forEach((v,k)=>{
+    if(v>0){const st=k===0||!on[k-1], en=k===n-1||!on[k+1];
+     h+=`<div class="gc${st?' s':''}${en?' e':''}" style="color:${col}" title="${md(W.days[k])} 화제도 ${v}"><i style="opacity:${(0.35+0.65*v/mx).toFixed(2)}"></i><b>${v}</b></div>`;}
+    else if(k>fi&&k<la) h+=`<div class="gc gap" style="color:${col}" title="${md(W.days[k])} 소식 없음"><i></i></div>`;
+    else h+='<div class="gc"></div>';});
+   h+=`<div class="gs" style="color:${col}">${esc(t.status)}</div>`;});
+  el.innerHTML=h;
+ })();
  document.getElementById('wk-top').innerHTML=W.top.map((t,i)=>{
   const mx=Math.max(...W.top.flatMap(x=>x.series),1);
   const strip=t.series.map((v,k)=>`<i class="${v?'':'off'}" style="${v?`opacity:${(0.25+0.75*v/mx).toFixed(2)}`:''}" title="${md(W.days[k])}: ${v}"></i>`).join('');
@@ -975,12 +1073,16 @@ Plotly.newPlot('ent',[{type:'bar',orientation:'h',y:ent.map(e=>e[0]),x:ent.map(e
 const cats=Object.entries(D.categories).reverse();
 Plotly.newPlot('cat',[{type:'bar',orientation:'h',y:cats.map(c=>c[0]),x:cats.map(c=>c[1]),marker:{color:C.accent},width:0.6,
  text:cats.map(c=>c[1]),textposition:'outside',cliponaxis:false,textfont:{color:C.sub,size:11},hovertemplate:'%{y}: %{x}건<extra></extra>'}],L(),cfg);
-const T=D.trend, names=Object.keys(T.series);
-Plotly.newPlot('trend',names.map((n,i)=>({type:'scatter',mode:'lines+markers',x:T.x.map(d=>d.slice(5)),y:T.series[n],name:n,
- line:{color:C.s[i%6],width:2},marker:{size:8,color:C.s[i%6],line:{color:C.surf,width:2}},hovertemplate:n+': %{y}건<extra></extra>'})),
- L({margin:{l:36,r:14,t:6,b:30},hovermode:'x unified',yaxis:{gridcolor:C.grid,rangemode:'tozero'},xaxis:{type:'category',gridcolor:'rgba(0,0,0,0)'}}),cfg);
-document.getElementById('trend-legend').innerHTML=names.map((n,i)=>`<span style="color:${C.s[i%6]}">━</span> ${esc(n)}`).join(' &nbsp; ')
- +(T.x.length<2?' · 추이는 매일 쌓이면서 채워집니다.':'');
+(function(){ // 기업×날짜 히트맵
+ const H=D.heat||{x:[],rows:[]}, md=d=>d.slice(5).replace('-','/');
+ if(!H.rows.length){document.getElementById('heat').innerHTML='<tr><td class="muted">기록이 쌓이면 표시됩니다.</td></tr>';return;}
+ const mx=Math.max(1,...H.rows.flatMap(r=>r.vals)), W=['일','월','화','수','목','금','토'];
+ document.getElementById('heat').innerHTML='<tr><th></th>'+H.x.map(d=>`<th>${md(d)}<br>${W[new Date(d+'T00:00').getDay()]}</th>`).join('')+'<th>7일</th></tr>'+
+  H.rows.map(r=>'<tr><td class="n">'+esc(r.name)+'</td>'+r.vals.map((v,k)=>{const p=v?Math.round(12+88*v/mx):0;
+   return `<td style="background:${v?`color-mix(in srgb,${C.accent} ${p}%,transparent)`:C.grid+'66'};color:${p>55?'#fff':C.sub}" title="${esc(r.name)} ${md(H.x[k])}: ${v}건">${v||''}</td>`}).join('')+
+   `<td class="t">${r.total}</td></tr>`).join('');
+ document.getElementById('trend-legend').textContent=H.x.length<2?'추이는 매일 쌓이면서 채워집니다.':'같은 이야기는 하루 한 번만 셉니다 · 최근 7일 합계 상위 12곳';
+})();
 
 // ③ tabs
 const tabs=document.getElementById('tabs'), list=document.getElementById('catlist');
@@ -992,6 +1094,8 @@ tabs.onclick=e=>{const b=e.target.closest('button'); if(b) show(b.dataset.c);};
 show(catNames.find(c=>D.by_cat[c].length)||catNames[0]);
 
 // ④ official
+document.getElementById('papers').innerHTML=(D.papers||[]).map(p=>`<div class="paper"><span class="up">▲ ${p.upvotes}</span>
+ <a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.title)}</a>${p.summary?`<div class="sum">${esc(p.summary)}</div>`:''}</div>`).join('')||'<p class="muted">가져온 논문이 없습니다.</p>';
 document.getElementById('official').innerHTML=D.official.map(o=>`<div class="story">${o.new?'<span class="new">NEW</span>':''}
  <a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.title)}</a><div class="sub"><span class="pill">${esc(o.feed)}</span>${tm(o.published)}</div>
  ${o.summary?`<div class="sum">${esc(o.summary)}</div>`:''}</div>`).join('')||'<p class="muted">최근 7일 공식 발표가 없습니다.</p>';
@@ -1196,6 +1300,10 @@ def demo_items(now: dt.datetime) -> list[dict]:
                  ("NVIDIA", "New inference platform for data centers"), ("Hugging Face", "Open-source model leaderboard update")]:
         out.append({"title": t, "link": "#", "source": f, "feed": f, "lang": "en", "kind": "official", "summary": "",
                     "published": (now - dt.timedelta(days=rnd.randint(0, 6))).isoformat()})
+    for k, (t, u) in enumerate([("Scaling test-time compute for small language models", 84), ("A benchmark for long-horizon agents", 51),
+                                ("Efficient video diffusion with sparse attention", 37)]):
+        out.append({"title": t, "link": "#", "source": "Hugging Face 오늘의 논문", "feed": "demo", "lang": "en", "kind": "papers",
+                    "summary": "가상 논문 요약입니다.", "published": (now - dt.timedelta(hours=5 + k)).isoformat(), "upvotes": u, "comments": 3})
     return out
 
 

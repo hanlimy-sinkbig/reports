@@ -274,6 +274,112 @@ def fetch_mlb(year: int, now: dt.datetime) -> dict:
     return res
 
 
+# ---------------------------------------------------------------- 계약 현황 (MLB 거래 기록)
+TX_KO = {"SFA": "FA 계약", "SGN": "계약", "TR": "트레이드", "DFA": "FA 선언", "DES": "양도 지명(DFA)", "REL": "방출",
+         "CLW": "웨이버 영입", "OUT": "마이너 이관", "OPT": "마이너 강등", "CU": "콜업", "SE": "선발", "RTN": "복귀",
+         "PUR": "구매", "ASG": "배정", "SC": "상태 변경", "RET": "은퇴", "NUM": "등번호", "DEI": "부상자 명단"}
+
+
+def fetch_mlb_moves(now: dt.datetime) -> dict:
+    """최근 거래 기록 → ① 한국 출생(또는 KOREAN_EXTRA) 선수 이동 ② 메이저 계약 FA 영입"""
+    base = "https://statsapi.mlb.com/api/v1"
+    res = {"korean": [], "signings": [], "days": B.MLB_TX_DAYS, "sign_days": B.MLB_SIGN_DAYS}
+    try:
+        start = (now - dt.timedelta(days=B.MLB_TX_DAYS)).date().isoformat()
+        tx = get(f"{base}/transactions", params={"startDate": start, "endDate": now.date().isoformat(), "sportId": 1}).json()
+        tx = tx.get("transactions", [])
+    except Exception as e:
+        log(f"MLB 거래 기록 실패: {e}")
+        NR.fail("MLB 거래 기록", e)
+        return res
+    ids = sorted({t["person"]["id"] for t in tx if t.get("person", {}).get("id")})
+    country = {}
+    for i in range(0, len(ids), 150):
+        try:
+            pp = get(f"{base}/people", params={"personIds": ",".join(map(str, ids[i:i + 150])),
+                                               "fields": "people,id,birthCountry"}).json()
+            country.update({p["id"]: p.get("birthCountry", "") for p in pp.get("people", [])})
+        except Exception as e:  # noqa: BLE001
+            log(f"MLB 선수 정보 실패: {e}")
+            NR.fail("MLB 선수 출생국", e)
+            break
+
+    def row(t):
+        tt, ft = t.get("toTeam") or {}, t.get("fromTeam") or {}
+        return {"date": t.get("date", "")[:10], "name": t["person"].get("fullName", ""), "code": t.get("typeCode", ""),
+                "type": TX_KO.get(t.get("typeCode", ""), t.get("typeDesc", "")), "to": B.MLB_KO.get(tt.get("id"), tt.get("name", "")),
+                "from": B.MLB_KO.get(ft.get("id"), ft.get("name", "")), "desc": t.get("description", "")}
+    kor = [row(t) for t in tx if t.get("person") and (country.get(t["person"]["id"]) in ("South Korea", "Korea", "Republic of Korea")
+                                                       or t["person"].get("fullName") in B.KOREAN_EXTRA)]
+    res["korean"] = sorted(kor, key=lambda r: r["date"], reverse=True)[:30]
+    cut = (now - dt.timedelta(days=B.MLB_SIGN_DAYS)).date().isoformat()
+    sg = [row(t) for t in tx if t.get("typeCode") == "SFA" and t.get("date", "") >= cut
+          and "minor league" not in t.get("description", "").lower() and t.get("person")]
+    res["signings"] = sorted(sg, key=lambda r: r["date"], reverse=True)[:25]
+    log(f"MLB 거래: 전체 {len(tx)}건 · 한국 선수 {len(res['korean'])}건 · 메이저 FA 영입 {len(res['signings'])}건")
+    return res
+
+
+# ---------------------------------------------------------------- 계약 현황 (KBO: 기사 제목에서)
+_AMT = re.compile(r"(\d+\s*\+\s*\d+|\d+)\s*년[^\d억]{0,12}?(\d+(?:\.\d+)?)\s*억|총액\s*(?:최대\s*)?(\d+(?:\.\d+)?)\s*억|(\d+(?:\.\d+)?)\s*만\s*달러")
+_DEAL_KIND = [("트레이드", "트레이드"), ("비FA", "비FA 다년"), ("다년", "다년계약"), ("재계약", "재계약"), ("FA", "FA"),
+              ("외국인", "외국인"), ("아시아쿼터", "아시아쿼터"), ("연봉", "연봉")]
+_TEAM_KEYS = {k: k for k in B.KBO_TEAMS} | {v[0].split()[1] if len(v[0].split()) > 1 else k: k for k, v in B.KBO_TEAMS.items()}
+
+
+def parse_deal(title: str) -> dict | None:
+    teams = sorted({k for name, k in _TEAM_KEYS.items() if re.search(r"(?<![A-Za-z가-힣])" + re.escape(name), title)})
+    m = _AMT.search(title)
+    kind = next((lab for kw, lab in _DEAL_KIND if kw in title), "")
+    if "삼성" in teams and "삼성전자" in title:
+        teams.remove("삼성")
+    if not teams or not (m or kind == "트레이드"):
+        return None
+    amt = re.sub(r"\s+", " ", m.group(0)).strip() if m else ""
+    return {"teams": teams, "amount": amt, "kind": kind or "계약"}
+
+
+def kbo_deals(prev: dict, items: list[dict], now: dt.datetime) -> dict:
+    deals = {d["key"]: d for d in prev.get("deals", [])}
+    for it in items:
+        p = parse_deal(it["title"])
+        if not p:
+            continue
+        key = "|".join(p["teams"]) + "|" + (p["amount"] or re.sub(r"\W", "", it["title"])[:16])
+        if key in deals:
+            continue
+        deals[key] = {**p, "key": key, "title": it["title"], "link": it["link"], "source": it["source"],
+                      "date": (it["ts"] or now.isoformat())[:10]}
+    cut = (now - dt.timedelta(days=B.KBO_DEAL_KEEP_D)).date().isoformat()
+    keep = sorted((d for d in deals.values() if d["date"] >= cut), key=lambda d: d["date"], reverse=True)
+    return {"deals": keep}
+
+
+# ---------------------------------------------------------------- 순위 기록 (시즌 중 매일 쌓기)
+def record_ranks(prev: dict, kbo: dict, npb: dict, now: dt.datetime, year: int) -> dict:
+    """경기 수가 바뀐 날만 기록 → 비시즌에는 늘지 않음. {리그: [{date, rows:[[팀, 순위, 게임차]]}]}"""
+    out = {k: list(v) for k, v in prev.items()}
+    for lg, rows in (("kbo", kbo.get("rows", [])), ("npb_c", npb.get("central", [])), ("npb_p", npb.get("pacific", []))):
+        if not rows:
+            continue
+        games = sum(int(re.sub(r"\D", "", str(r.get("w", 0))) or 0) + int(re.sub(r"\D", "", str(r.get("l", 0))) or 0) for r in rows)
+        hist = [h for h in out.get(lg, []) if h.get("year") == year]
+        if hist and hist[-1].get("games") == games:
+            continue
+        snap = {"date": (kbo.get("date") if lg == "kbo" and kbo.get("date") else now.date().isoformat()), "year": year,
+                "games": games, "rows": [[r["team"], int(re.sub(r"\D", "", str(r["rank"])) or 0), r.get("gb", "")] for r in rows]}
+        out[lg] = (out.get(lg, []) + [snap])[-400:]
+    return out
+
+
+def rank_view(ranks: dict, year: int) -> dict:
+    v = {}
+    for lg in ("kbo", "npb_c", "npb_p"):
+        hist = [h for h in ranks.get(lg, []) if h.get("year") == year][-60:]
+        v[lg] = [{"date": h["date"], "rows": h["rows"]} for h in hist]
+    return v
+
+
 # ---------------------------------------------------------------- 뉴스
 def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int = 2) -> list[dict]:
     if requests is None:
@@ -341,8 +447,30 @@ def demo_data(year: int):
     return kbo, npb, mlb, news
 
 
+def demo_moves(now, kbo, npb, year):
+    day = lambda k: (now - dt.timedelta(days=k)).date().isoformat()
+    moves = {"days": B.MLB_TX_DAYS, "sign_days": B.MLB_SIGN_DAYS,
+             "korean": [{"date": day(3), "name": "[데모] Ha-Seong Kim", "code": "SFA", "type": "FA 계약", "to": "디트로이트 타이거스", "from": "",
+                         "desc": "Detroit Tigers signed free agent SS Ha-Seong Kim."},
+                        {"date": day(12), "name": "[데모] Jung Hoo Lee", "code": "SC", "type": "상태 변경", "to": "샌프란시스코 자이언츠", "from": "", "desc": "demo"}],
+             "signings": [{"date": day(k), "name": f"[데모] Player {k}", "code": "SFA", "type": "FA 계약", "to": B.MLB_KO[list(B.MLB_KO)[k]],
+                           "from": "", "desc": "signed free agent."} for k in range(5)]}
+    t = [f"[데모] LG, FA 내야수와 4년 총액 80억 원 계약", "[데모] 한화-KT 1대1 트레이드 단행", "[데모] KIA, 외국인 투수와 총액 100만 달러 계약"]
+    deals = kbo_deals({}, [{"title": x, "link": "#", "source": "데모", "ts": day(i)} for i, x in enumerate(t)], now)
+    ranks = {}
+    import random
+    rnd = random.Random(1)
+    order = [r["team"] for r in kbo["rows"]]
+    for k in range(20):   # 가상 시즌 20일치
+        if k:
+            i = rnd.randrange(len(order) - 1); order[i], order[i + 1] = order[i + 1], order[i]
+        rows = [{"team": tm, "rank": str(j + 1), "w": str(k * 3 + 10 - j), "l": str(k * 3 + j), "gb": str(j * 1.5)} for j, tm in enumerate(order)]
+        ranks = record_ranks(ranks, {"rows": rows, "date": (dt.date(year, 4, 1) + dt.timedelta(days=k)).isoformat()}, {}, now, year)
+    return moves, deals, ranks
+
+
 # ---------------------------------------------------------------- 데이터 조립
-def build_data(kbo, npb, mlb, news, now, year) -> dict:
+def build_data(kbo, npb, mlb, news, now, year, moves=None, deals=None, ranks=None) -> dict:
     kbo_rows = [{**r, "name": B.KBO_TEAMS[r["team"]][0], "city": B.KBO_TEAMS[r["team"]][1], "park": B.KBO_TEAMS[r["team"]][2]}
                 for r in kbo["rows"]]
     kbo_info = [{"short": k, "name": v[0], "city": v[1], "park": v[2]} for k, v in B.KBO_TEAMS.items()]
@@ -364,6 +492,10 @@ def build_data(kbo, npb, mlb, news, now, year) -> dict:
         "npb": {"central": npb_out["central"], "pacific": npb_out["pacific"], "info": npb_info,
                 "src_c": npb.get("central_src", ""), "src_p": npb.get("pacific_src", "")},
         "mlb": {"divisions": mlb["divisions"], "games": mlb["games"], "game_date": mlb["game_date"], "info": mlb_info},
+        "moves": moves or {"korean": [], "signings": [], "days": B.MLB_TX_DAYS, "sign_days": B.MLB_SIGN_DAYS},
+        "deals": (deals or {}).get("deals", [])[:40], "deal_days": B.KBO_DEAL_KEEP_D,
+        "ranks": rank_view(ranks or {}, year),
+        "names": {"kbo": {k: v[0].split()[0] for k, v in B.KBO_TEAMS.items()}, "npb": {k: v[0] for k, v in B.NPB_TEAMS.items()}},
     }
 
 
@@ -400,6 +532,14 @@ tr.top td{background:var(--hl)}
 .muted{color:var(--text-muted);font-size:12.5px}.note{font-size:12.5px;color:var(--text-secondary);margin:8px 0 0}
 details summary{cursor:pointer;color:var(--text-secondary);font-size:13.5px;margin-top:10px}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}footer a{color:var(--text-muted)}
+td.gbc{min-width:92px}.gbb{display:inline-block;width:52px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--text-muted) 18%,transparent);vertical-align:middle;margin-right:6px;overflow:hidden;direction:rtl}
+.gbb i{display:block;height:100%;background:var(--s2);opacity:.75;border-radius:4px}
+.bump{overflow-x:auto}.bump svg{display:block;width:100%;min-width:520px;height:auto}
+.mv td{white-space:normal;vertical-align:top}.mv td.d{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.mv .ty{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--hl);color:var(--accent);white-space:nowrap}
+.mv .ty.tr{color:var(--s2);background:color-mix(in srgb,var(--s2) 14%,transparent)}
+.mv .desc{font-size:12px;color:var(--text-muted)}
+.amt{font-weight:700;color:var(--s2);white-space:nowrap}
 </style></head><body><div class="wrap">
 <header><h1>야구 인사이트</h1>
 <div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></header>
@@ -414,11 +554,18 @@ __DEMO__
    <details><summary>구단 정보 (연고지·홈구장)</summary><table id="kbo-info"></table></details></div>
   <div class="grid"><div class="card" id="n-kbo"></div><div class="card" id="n-kbo_move"></div></div>
  </div>
+ <div class="card" style="margin-top:14px"><h3>순위 변화 <span class="muted" id="bump-note"></span></h3><div class="bump" id="bump"></div></div>
+ <div class="card tbl" style="margin-top:14px"><h3>스토브리그 계약 현황 <span class="muted" id="deal-note"></span></h3><table class="mv" id="deals"></table>
+  <p class="note">공식 계약 자료가 없어 기사 제목에서 '○년 총액 ○억' 같은 계약 내용이 있는 기사만 모았습니다. 같은 팀·같은 금액은 한 번만 표시합니다. 정확한 조건은 원문을 확인하세요.</p></div>
 </section>
 
 <section id="s3"><h2><span class="num">③</span>MLB</h2>
  <div class="grid g2">
   <div class="card" id="n-korean_mlb"></div><div class="card" id="n-mlb"></div>
+ </div>
+ <div class="grid g2" style="margin-top:14px">
+  <div class="card tbl"><h3>코리안리거 이동 <span class="muted" id="kor-note"></span></h3><table class="mv" id="kor"></table></div>
+  <div class="card tbl"><h3>MLB FA 영입 <span class="muted" id="sign-note"></span></h3><table class="mv" id="sign"></table></div>
  </div>
  <div class="card" style="margin-top:14px" id="mlb-games"></div>
  <h3 style="margin:18px 0 8px">지구별 순위 <span class="muted" id="mlb-year"></span></h3>
@@ -439,7 +586,7 @@ __DEMO__
  <div class="grid g2"><div class="card" id="n-amateur"></div><div class="card" id="n-amateur2"></div></div>
 </section>
 
-<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API · NPB 공식(npb.jp) · Google News. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
+<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · Google News. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
  비시즌에는 마지막 정규시즌 최종 순위를 보여 줍니다. · baseball_insight.py</footer>
 </div>
 <script>
@@ -449,6 +596,9 @@ const li=n=>`<li>${n.tag?`<span class="tag">${esc(n.tag)}</span>`:''}<a href="${
 const none='<p class="muted">가져오지 못했습니다(사이트 응답 없음 또는 비시즌). 출처 링크에서 직접 확인하세요.</p>';
 const FAILS=D.fails||[];const failed=l=>FAILS.includes(l);
 const nodata='<p class="muted"><b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.</p>';
+const gbNum=v=>{const x=parseFloat(String(v).replace(/[^\d.]/g,''));return isNaN(x)?0:x};
+const gbCell=(v,rows)=>{const mx=Math.max(1,...rows.map(r=>gbNum(r.gb))), x=gbNum(v);
+ return `<td class="gbc"><span class="gbb" title="1위와 ${x}경기 차"><i style="width:${(100*x/mx).toFixed(0)}%"></i></span>${esc(v)}</td>`};
 document.getElementById('hl').innerHTML=D.headlines.map(li).join('')||'<li class="muted">최근 2일 기사가 없습니다.</li>';
 for(const [k,s] of Object.entries(D.news)){const el=document.getElementById('n-'+k);if(!el)continue;
  el.innerHTML=`<h3>${esc(s.label)} <span class="muted">${s.items.length}건</span></h3>`+(s.items.length?`<ul class="news">${s.items.map(li).join('')}</ul>`:failed('뉴스·'+s.label)?nodata:`<p class="muted">최근 ${s.days}일 기사가 없습니다.</p>`);}
@@ -456,9 +606,42 @@ for(const [k,s] of Object.entries(D.news)){const el=document.getElementById('n-'
 const K=D.kbo;
 document.getElementById('kbo-date').textContent=K.date?`(${K.date} 기준)`:'';
 document.getElementById('kbo-tbl').outerHTML=K.rows.length?`<table><tr><th>순위</th><th class="l">팀</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>게임차</th><th>최근10</th><th>연속</th></tr>`+
- K.rows.map((r,i)=>`<tr class="${i<5?'top':''}"><td>${esc(r.rank)}</td><td class="l"><b>${esc(r.name)}</b></td><td>${esc(r.g)}</td><td>${esc(r.w)}</td><td>${esc(r.l)}</td><td>${esc(r.t)}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td><td>${esc(r.l10)}</td><td>${esc(r.streak)}</td></tr>`).join('')+
+ K.rows.map((r,i)=>`<tr class="${i<5?'top':''}"><td>${esc(r.rank)}</td><td class="l"><b>${esc(r.name)}</b></td><td>${esc(r.g)}</td><td>${esc(r.w)}</td><td>${esc(r.l)}</td><td>${esc(r.t)}</td><td>${esc(r.pct)}</td>${gbCell(r.gb,K.rows)}<td>${esc(r.l10)}</td><td>${esc(r.streak)}</td></tr>`).join('')+
  `</table><p class="note">음영: 5위까지(포스트시즌 진출권). 시즌이 끝나면 KBO 기록실은 포스트시즌 결과를 반영한 최종 순위를 보여 주며, 게임차는 정규시즌 기준입니다 · <a href="${esc(K.src)}" target="_blank" rel="noopener">KBO 기록실</a></p>`:none;
 document.getElementById('kbo-info').innerHTML='<tr><th class="l">구단</th><th class="l">연고지</th><th class="l">홈구장</th></tr>'+K.info.map(t=>`<tr><td class="l">${esc(t.name)}</td><td class="l">${esc(t.city)}</td><td class="l">${esc(t.park)}</td></tr>`).join('');
+// 순위 변화 (범프 차트)
+(function(){
+ const H=(D.ranks||{}).kbo||[], el=document.getElementById('bump');
+ if(H.length<3){el.innerHTML='<p class="muted">정규시즌이 시작되면 매일 순위를 쌓아 선으로 그립니다(경기 수가 바뀐 날만 기록). 지금은 기록 '+H.length+'일치.</p>';return;}
+ const teams=H.at(-1).rows.map(r=>r[0]), n=teams.length, W=900, Hh=40+n*26, L=16, R=120, T=16;
+ const X=i=>L+i*(W-L-R)/Math.max(1,H.length-1), Y=k=>T+(k-1)*((Hh-T-24)/Math.max(1,n-1));
+ const pal=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#6250d6','#4fb6c9','#a0522d','#8a8a85','#c43d3d'];
+ let g='';
+ for(let k=1;k<=n;k++)g+=`<text x="${L-6}" y="${Y(k)+4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".5">${k}</text>`;
+ const step=Math.ceil(H.length/8);
+ H.forEach((h,i)=>{if(i%step===0||i===H.length-1)g+=`<text x="${X(i)}" y="${Hh-4}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">${h.date.slice(5).replace('-','/')}</text>`;});
+ teams.forEach((tm,ti)=>{const pts=H.map((h,i)=>{const r=h.rows.find(x=>x[0]===tm);return r?[X(i),Y(r[1])]:null}).filter(Boolean);
+  const c=pal[ti%pal.length], last=pts.at(-1);
+  g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" opacity=".9"/>`+
+   `<circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${c}"/><text x="${last[0]+8}" y="${last[1]+4}" font-size="12" font-weight="700" fill="${c}">${esc((D.names.kbo||{})[tm]||tm)}</text>`;});
+ el.innerHTML=`<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="KBO 순위 변화" style="color:inherit">${g}</svg>`;
+ document.getElementById('bump-note').textContent=`${H[0].date} ~ ${H.at(-1).date} · ${H.length}일치`;
+})();
+// 계약 현황
+const DL=D.deals||[];
+document.getElementById('deal-note').textContent=`(최근 ${D.deal_days}일 기사 누적 · ${DL.length}건)`;
+document.getElementById('deals').innerHTML=DL.length?'<tr><th class="l">날짜</th><th class="l">구단</th><th class="l">구분</th><th class="l">계약</th><th class="l">기사</th></tr>'+
+ DL.map(x=>`<tr><td class="l d">${esc(x.date.slice(5).replace('-','/'))}</td><td class="l"><b>${esc(x.teams.join('·'))}</b></td><td class="l"><span class="ty${x.kind==='트레이드'?' tr':''}">${esc(x.kind)}</span></td>
+ <td class="l"><span class="amt">${esc(x.amount||'-')}</span></td><td class="l"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="src">${esc(x.source)}</span></td></tr>`).join('')
+ :`<tr><td class="l muted">${failed('뉴스·KBO 계약')?'기사를 가져오지 못했습니다.':'아직 모인 계약 기사가 없습니다. 매일 쌓입니다.'}</td></tr>`;
+const MV=D.moves||{}, mvT=(rows,empty)=>rows.length?'<tr><th class="l">날짜</th><th class="l">선수</th><th class="l">내용</th></tr>'+
+ rows.map(x=>`<tr><td class="l d">${esc(x.date.slice(5).replace('-','/'))}</td><td class="l"><b>${esc(x.name)}</b></td>
+ <td class="l"><span class="ty${x.code==='TR'?' tr':''}">${esc(x.type)}</span> ${esc(x.to)}${x.from?` ← ${esc(x.from)}`:''}<div class="desc">${esc(x.desc)}</div></td></tr>`).join('')
+ :`<tr><td class="l muted">${failed('MLB 거래 기록')?'거래 기록을 가져오지 못했습니다.':empty}</td></tr>`;
+document.getElementById('kor-note').textContent=`(최근 ${MV.days||30}일 · 한국 출생 선수 자동 선별)`;
+document.getElementById('kor').innerHTML=mvT(MV.korean||[],'최근 이동 기록이 없습니다.');
+document.getElementById('sign-note').textContent=`(최근 ${MV.sign_days||7}일 · 메이저 계약만)`;
+document.getElementById('sign').innerHTML=mvT(MV.signings||[],'최근 메이저 계약 FA 영입이 없습니다.');
 // MLB
 const M=D.mlb;
 document.getElementById('mlb-year').textContent=`(${D.year} 정규시즌)`;
@@ -471,7 +654,7 @@ document.getElementById('mlb-div').innerHTML=M.divisions.length?M.divisions.map(
 const N=D.npb;
 document.getElementById('npb-year').textContent=`(${D.year} 정규시즌)`;
 const npbT=(rows,src)=>rows.length?`<table><tr><th>순위</th><th class="l">팀</th><th>경기</th><th>승</th><th>패</th><th>무</th><th>승률</th><th>게임차</th></tr>`+
- rows.map((r,i)=>`<tr class="${i<3?'top':''}"><td>${esc(r.rank)}</td><td class="l"><b>${esc(r.name)}</b></td><td>${esc(r.g)}</td><td>${esc(r.w)}</td><td>${esc(r.l)}</td><td>${esc(r.t)}</td><td>${esc(r.pct)}</td><td>${esc(r.gb)}</td></tr>`).join('')+
+ rows.map((r,i)=>`<tr class="${i<3?'top':''}"><td>${esc(r.rank)}</td><td class="l"><b>${esc(r.name)}</b></td><td>${esc(r.g)}</td><td>${esc(r.w)}</td><td>${esc(r.l)}</td><td>${esc(r.t)}</td><td>${esc(r.pct)}</td>${gbCell(r.gb,rows)}</tr>`).join('')+
  `</table><p class="note">음영: 3위까지(클라이맥스 시리즈) · <a href="${esc(src)}" target="_blank" rel="noopener">NPB 공식</a></p>`:none;
 document.getElementById('npb-c').outerHTML=npbT(N.central,N.src_c);
 document.getElementById('npb-p').outerHTML=npbT(N.pacific,N.src_p);
@@ -636,7 +819,20 @@ def main(argv=None):
         kbo, npb, mlb = fetch_kbo(), fetch_npb(year), fetch_mlb(year, now)
         news = {k: fetch_news(lab, q, days=B.NEWS_DAYS.get(k, 2)) for k, lab, q in B.NEWS_QUERIES}
         news["npb_ja"] = fetch_news("NPB 일본어", B.NPB_JA_QUERY, limit=8, lang="ja", days=1)
-    d = build_data(kbo, npb, mlb, news, now, year)
+    def load(name):
+        try:
+            return json.loads((out / name).read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    if a.demo:
+        moves, deals, ranks = demo_moves(now, kbo, npb, year)
+    else:
+        moves = fetch_mlb_moves(now)
+        deals = kbo_deals(load("deals.json"), fetch_news("KBO 계약", B.KBO_DEAL_QUERY, limit=40, days=3), now)
+        ranks = record_ranks(load("ranks.json"), kbo, npb, now, year)
+        (out / "deals.json").write_text(json.dumps(deals, ensure_ascii=False), encoding="utf-8")
+        (out / "ranks.json").write_text(json.dumps(ranks, ensure_ascii=False), encoding="utf-8")
+    d = build_data(kbo, npb, mlb, news, now, year, moves, deals, ranks)
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""

@@ -8,7 +8,8 @@
 
   ① 핵심 요약 · 학생 타임라인        ② 의대 정원·합격선 (차트)
   ③ 반도체 계약학과 정원·합격선  ④ 고교 유형 비교 · 영재고/과학고/자사고  ⑤ 대학: 설카포 · 서성한
-  ⑥ 의대 지망 학생 조언 · 선택과목 로드맵   ⑦ 이번 주 교육 뉴스(자동)
+  ⑥ 의대 지망 학생 조언 · 선택과목 로드맵   ⑦ 공식 발표(교육부·서울시교육청, 자동)   ⑧ 이번 주 교육 뉴스(자동)
+  ※ ① 에 D-day 타임라인(edu_data.EVENTS), 정리 데이터가 STALE_DAYS 보다 오래되면 맨 위 알림
 
   python edu_insight.py --outdir _site/daily_edu-insight
   python edu_insight.py --demo --outdir out/daily_edu-insight     # 뉴스 없이 레이아웃 확인
@@ -84,6 +85,101 @@ def fetch_news(label: str, q: str, limit: int = 8) -> list[dict]:
     return out
 
 
+# ---------------------------------------------------------------- 공식 발표 (교육부·서울시교육청)
+#  두 곳 모두 RSS가 없어(정책브리핑 RSS는 중단) 목록 페이지를 읽습니다. 첫 쪽만 읽히므로
+#  매일 본 것을 press.json(게시본에 함께 보관)에 쌓아 최근 PRESS_KEEP_D일치를 보여 줍니다.
+PRESS_SOURCES = [
+    ("교육부", "https://www.korea.kr/news/ministryNewsList.do?repCode=A00002",
+     r"policyNewsView\.do\?newsId=(\d+)", "https://www.korea.kr/news/policyNewsView.do?newsId={id}"),
+    ("서울시교육청", "https://enews.sen.go.kr/news/list.do?step1=3&step2=1",
+     r"/news/view\.do\?bbsSn=(\d+)", "https://enews.sen.go.kr/news/view.do?bbsSn={id}&step1=3&step2=1"),
+]
+PRESS_KEEP_D = 60
+_DATE = re.compile(r"(20\d\d)[.\-/]\s?(\d{1,2})[.\-/]\s?(\d{1,2})")
+
+
+def _segments(fragment: str) -> list[str]:
+    parts = re.split(r"<[^>]+>", fragment)
+    return [re.sub(r"\s+", " ", html.unescape(p)).strip() for p in parts if p.strip()]
+
+
+def parse_press(page: str, id_re: str) -> list[dict]:
+    """목록 페이지에서 (글 번호, 제목, 날짜)를 뽑는다. 사이트마다 꾸밈이 달라 '글 링크 → 그 안·바로 뒤의 글자'로 찾는다."""
+    out, seen = [], set()
+    for m in re.finditer(r'<a\b[^>]*href="[^"]*?' + id_re + r'[^"]*"[^>]*>(.*?)</a>', page, re.S | re.I):
+        pid, inner = m.group(1), m.group(2)
+        if pid in seen:
+            continue
+        segs = [x for x in _segments(inner) if not _DATE.fullmatch(x) and not x.isdigit()]
+        title = next((x for x in segs if len(x) >= 8), "")
+        dm = _DATE.search(inner) or _DATE.search(page[m.end(): m.end() + 400])
+        if not title or not dm:
+            continue
+        seen.add(pid)
+        y, mo, d = (int(g) for g in dm.groups())
+        out.append({"id": pid, "title": title[:160], "date": f"{y:04d}-{mo:02d}-{d:02d}"})
+    return out
+
+
+def fetch_press(prev: dict, now: dt.datetime) -> dict:
+    """prev = 지난 press.json → 오늘 본 것을 더해 돌려준다. {"items":[{src,id,title,date,link,first}], "status":{src: n|오류}}"""
+    items = {(x["src"], x["id"]): x for x in prev.get("items", [])}
+    status = {}
+    for src, url, id_re, link in PRESS_SOURCES:
+        def once():
+            r = requests.get(url, timeout=25, headers={"User-Agent": "Mozilla/5.0 (daily_edu-insight)"})
+            r.raise_for_status()
+            r.encoding = r.encoding if r.encoding and r.encoding.lower() != "iso-8859-1" else "utf-8"
+            return r.text
+        try:
+            if requests is None:
+                raise RuntimeError("requests 없음")
+            got = parse_press(NR.retry(once, f"공식 발표·{src}"), id_re)
+            if not got:
+                raise RuntimeError("목록에서 글을 찾지 못함(사이트 구조 변경?)")
+            new = 0
+            for g in got:
+                k = (src, g["id"])
+                if k not in items:
+                    new += 1
+                    items[k] = dict(g, src=src, link=link.format(id=g["id"]), first=now.strftime("%Y-%m-%d"))
+            status[src] = f"{len(got)}건 확인 · 새 글 {new}"
+            log(f"공식 발표 · {src}: {len(got)}건 (새 글 {new})")
+        except Exception as e:  # noqa: BLE001
+            status[src] = "오류"
+            log(f"공식 발표 실패 · {src}: {e}")
+            NR.fail(f"공식 발표·{src}", e)
+    cut = (now - dt.timedelta(days=PRESS_KEEP_D)).strftime("%Y-%m-%d")
+    keep = sorted((x for x in items.values() if x["date"] >= cut), key=lambda x: (x["date"], x["id"]), reverse=True)
+    return {"items": keep, "status": status}
+
+
+def press_view(press: dict, now: dt.datetime) -> dict:
+    kw = [k.lower() for k in E.PRESS_KEYWORDS]
+    rel = [dict(x, hit=[k for k in E.PRESS_KEYWORDS if k.lower() in x["title"].lower()][:3]) for x in press["items"]]
+    rel = [x for x in rel if x["hit"]]
+    after = [x for x in rel if x["date"] > E.UPDATED]
+    return {"items": rel[:40], "status": press.get("status", {}), "total": len(press["items"]),
+            "since_updated": len(after), "keep_days": PRESS_KEEP_D}
+
+
+def demo_press(now: dt.datetime) -> dict:
+    t = [("교육부", "[데모] 2028학년도 대입 통합형 수능 세부 시행계획 발표"), ("서울시교육청", "[데모] 2028학년도 서울 고입 전형 기본계획 안내"),
+         ("교육부", "[데모] 고교학점제 이수기준 보완 방안"), ("서울시교육청", "[데모] 영재교육원 선발 결과 발표")]
+    return {"items": [{"src": s, "id": str(i), "title": x, "date": (now - dt.timedelta(days=i * 3)).strftime("%Y-%m-%d"),
+                       "link": "#", "first": ""} for i, (s, x) in enumerate(t)], "status": {"교육부": "데모", "서울시교육청": "데모"}}
+
+
+def events_view(now: dt.datetime) -> list[dict]:
+    today = now.date()
+    out = []
+    for d, label, grade, kind, basis in E.EVENTS:
+        dd = (dt.date.fromisoformat(d) - today).days
+        out.append({"date": d, "label": label, "grade": grade, "kind": kind, "basis": basis, "dday": dd,
+                    "approx": not basis.startswith("학사") and "확정" not in basis})
+    return out
+
+
 def demo_news():
     return {lab: [{"title": f"[데모] {lab} 관련 가상 헤드라인 {i + 1}", "link": "#", "source": "데모", "date": "", "ts": ""}
                   for i in range(3)] for lab, _ in E.NEWS_QUERIES}
@@ -136,17 +232,39 @@ ul.tight{margin:0;padding-left:18px} ul.tight li{margin:4px 0}
 .muted{color:var(--text-muted);font-size:12.5px}
 .note{font-size:12.5px;color:var(--text-secondary);margin:8px 0 0}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
+.stale{background:var(--warn-bg);border:1px solid var(--warn-bd);border-radius:12px;padding:10px 14px;margin:14px 0;font-size:14px}
+.stale b{color:var(--s2)}
+.dd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.dd>div{background:var(--surface-1);border:1px solid var(--border);border-left:4px solid var(--k);border-radius:12px;padding:10px 12px}
+.dd .n{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--k);font-variant-numeric:tabular-nums;line-height:1.15}
+.dd .l{font-weight:600;font-size:14px;margin-top:2px}.dd .m{font-size:12px;color:var(--text-muted)}
+.tlsvg{overflow-x:auto;margin-top:12px}.tlsvg svg{display:block;min-width:720px;width:100%;height:auto}
+.klg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin:6px 0}
+.klg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+table.ev td.d{white-space:nowrap;font-variant-numeric:tabular-nums}table.ev td.dd2{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+table.ev tr.past td{color:var(--text-muted)}table.ev .ap{font-size:11.5px;color:var(--text-muted)}
+.press li{padding:7px 0;border-bottom:1px solid var(--border);list-style:none;display:flex;gap:8px;align-items:baseline}.press{margin:0;padding:0}
+.press a{color:var(--text-primary);text-decoration:none;flex:1}.press a:hover{text-decoration:underline}
+.press .d{color:var(--text-muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.press .new{font-size:11px;font-weight:700;color:var(--s2);margin-right:4px}
+.press .kw{font-size:11px;color:var(--text-muted);white-space:nowrap}
 footer a{color:var(--text-muted)}
 </style></head><body><div class="wrap">
 <header><h1>교육·입시 인사이트</h1>
 <div class="meta">생성 __GENERATED__ · 정리 데이터 기준일 __UPDATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></header>
 __DEMO__
-<nav><a href="#s1">① 핵심 요약</a><a href="#s2">② 의대 정원·합격선</a><a href="#s3">③ 반도체 계약학과</a><a href="#s4">④ 고교 선택</a><a href="#s5">⑤ 대학</a><a href="#s6">⑥ 진로 조언</a><a href="#s7">⑦ 이번 주 뉴스</a></nav>
+<div id="stale"></div>
+<nav><a href="#s1">① 핵심 요약</a><a href="#s2">② 의대 정원·합격선</a><a href="#s3">③ 반도체 계약학과</a><a href="#s4">④ 고교 선택</a><a href="#s5">⑤ 대학</a><a href="#s6">⑥ 진로 조언</a><a href="#s7">⑦ 공식 발표</a><a href="#s8">⑧ 이번 주 뉴스</a></nav>
 
 <section id="s1"><h2><span class="num">①</span>핵심 요약 — 2031학년도 대입 학생 기준</h2>
  <div class="grid g3" id="kp"></div>
- <h3 style="margin-top:18px">학생 타임라인 (2026년 중2 → 2031학년도 입학)</h3>
- <div class="tl" id="tl"></div>
+ <h3 style="margin-top:18px">다가오는 일정 (2026년 중2 → 2031학년도 입학)</h3>
+ <div class="dd" id="dd"></div>
+ <div class="tlsvg" id="tlsvg"></div>
+ <div class="klg"><span><i style="background:var(--s1)"></i>고입</span><span><i style="background:var(--s2)"></i>대입</span><span><i style="background:var(--s3)"></i>학교생활</span><span>· 점선 테두리 = 작년 일정으로 잡은 예상 날짜</span></div>
+ <details><summary class="muted" style="cursor:pointer">전체 일정·학년별 할 일 보기</summary>
+  <div class="tbl"><table class="ev" id="evtbl"></table></div>
+  <div class="tl" id="tl" style="margin-top:10px"></div></details>
  <p class="note">2031학년도 대입은 2028 대입 개편 체제(내신 5등급·통합형 수능)를 따릅니다. 대학별 세부 요강은 2029년경 확정되므로 그 전까지는 2028학년도 계획을 기준으로 봅니다.</p>
 </section>
 
@@ -196,7 +314,10 @@ __DEMO__
  <p class="note">이 조언은 공개 자료를 바탕으로 한 일반적 정리입니다. 고교 선택과 과목 편성은 목표 학교의 교육과정 편성표, 대학별 최신 요강, 학교 진학 상담으로 꼭 확인하세요.</p>
 </section>
 
-<section id="s7"><h2><span class="num">⑦</span>이번 주 교육 뉴스 (최근 7일 · 자동 수집)</h2><div class="grid g2" id="news"></div></section>
+<section id="s7"><h2><span class="num">⑦</span>공식 발표 — 교육부·서울시교육청 (입시 관련, 자동 수집)</h2>
+ <div class="card"><ul class="press" id="press"></ul><p class="note" id="press-note"></p></div></section>
+
+<section id="s8"><h2><span class="num">⑧</span>이번 주 교육 뉴스 (최근 7일 · 자동 수집)</h2><div class="grid g2" id="news"></div></section>
 
 <footer><b>출처</b><ul class="tight" id="sources"></ul>
  기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다. 수치는 보도 기준이며 최종 판단은 공식 요강을 확인하세요. · edu_insight.py</footer>
@@ -213,6 +334,47 @@ const L=(x={})=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(
  hoverlabel:{bgcolor:C.surf,bordercolor:C.grid,font:{color:C.text}},xaxis:{gridcolor:'rgba(0,0,0,0)'},yaxis:{gridcolor:C.grid,zeroline:false}},x);
 const tag={warn:'주의',info:'제도',good:'기회'};
 document.getElementById('kp').innerHTML=D.key_points.map(([t,b,k])=>`<div class="kp ${k}"><b><span class="tag">${tag[k]}</span>${esc(t)}</b><p>${esc(b)}</p></div>`).join('');
+// 정리 데이터가 오래되면 알림
+if(D.stale_days>D.stale_limit)document.getElementById('stale').innerHTML=`<div class="stale"><b>⚠ 정리 데이터가 ${D.stale_days}일 전(${esc(D.updated)}) 기준입니다.</b> 정원·합격선·제도 설명이 최신이 아닐 수 있어요. `+
+ (D.press.since_updated?`기준일 이후 입시 관련 공식 발표가 <a href="#s7">${D.press.since_updated}건</a> 나왔습니다. `:'')+`<span class="muted">edu_data.py 를 고치고 UPDATED 날짜를 바꾸면 사라집니다.</span></div>`;
+// D-day
+const KC={hs:C.s1,univ:C.s2,school:C.s3}, KN={hs:'고입',univ:'대입',school:'학교'};
+const EV=D.events, fut=EV.filter(e=>e.dday>=0);
+const ddtxt=n=>n===0?'D-day':'D-'+n.toLocaleString();
+const fmt=s=>{const [y,m,d]=s.split('-');return `${y}.${+m}.${+d}`};
+document.getElementById('dd').innerHTML=fut.slice(0,4).map(e=>`<div style="--k:${KC[e.kind]}"><div class="n">${ddtxt(e.dday)}</div><div class="l">${esc(e.label)}</div>
+ <div class="m">${fmt(e.date)} · ${esc(e.grade)}${e.approx?' · '+esc(e.basis):''}</div></div>`).join('');
+(function(){ // 가로 타임라인 (SVG)
+ const W=1000,H=170,P=24, t=s=>new Date(s+'T00:00:00').getTime();
+ const today=t(D.today), x0=Math.min(today,t(EV[0].date))-45*864e5, x1=t(EV.at(-1).date)+90*864e5;
+ const X=v=>P+(v-x0)/(x1-x0)*(W-2*P), base=118;
+ let g='';
+ D.grades.forEach(([s,lab],i)=>{const a=Math.max(X(t(s)),P), b=i+1<D.grades.length?X(t(D.grades[i+1][0])):W-P; if(b<=P)return;
+  g+=`<rect x="${a}" y="18" width="${b-a}" height="${H-40}" fill="${i%2?C.grid:'transparent'}" opacity=".6"/>
+  <text x="${(a+b)/2}" y="14" text-anchor="middle" font-size="12" font-weight="700" fill="${C.sub}">${lab}</text>`;});
+ for(let y=new Date(x0).getFullYear()+1;t(y+'-01-01')<x1;y++){const xx=X(t(y+'-01-01'));
+  g+=`<line x1="${xx}" y1="${base}" x2="${xx}" y2="${base+6}" stroke="${C.muted}"/><text x="${xx}" y="${base+20}" text-anchor="middle" font-size="11" fill="${C.muted}">${y}</text>`;}
+ g+=`<line x1="${P}" y1="${base}" x2="${W-P}" y2="${base}" stroke="${C.muted}" stroke-width="1.5"/>`;
+ const xt=X(today);
+ g+=`<line x1="${xt}" y1="22" x2="${xt}" y2="${base}" stroke="${C.text}" stroke-dasharray="3 3"/><text x="${xt}" y="${H-6}" text-anchor="middle" font-size="11" font-weight="700" fill="${C.text}">오늘</text>`;
+ let lastX=-99, lvl=0;
+ EV.forEach((e,i)=>{const xx=X(t(e.date)); lvl=(xx-lastX<20)?lvl+1:0; lastX=xx; const yy=base-14-lvl*20;
+  const past=e.dday<0;
+  g+=`<g opacity="${past?.4:1}"><title>${esc(fmt(e.date)+' '+e.label+' ('+e.basis+')')}</title>
+  ${lvl?`<line x1="${xx}" y1="${yy+9}" x2="${xx}" y2="${base}" stroke="${KC[e.kind]}" stroke-width="1"/>`:''}
+  <circle cx="${xx}" cy="${yy}" r="9" fill="${KC[e.kind]}" ${e.approx?`stroke="${C.surf}" stroke-width="2" stroke-dasharray="2 2"`:''}/>
+  <text x="${xx}" y="${yy+4}" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">${i+1}</text></g>`;});
+ document.getElementById('tlsvg').innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="입시 일정 타임라인">${g}</svg>`;
+})();
+document.getElementById('evtbl').innerHTML='<tr><th>#</th><th>날짜</th><th>D-day</th><th>일정</th><th>학년</th><th>근거</th></tr>'+
+ EV.map((e,i)=>`<tr class="${e.dday<0?'past':''}"><td>${i+1}</td><td class="d">${fmt(e.date)}</td><td class="dd2" style="color:${e.dday<0?'':KC[e.kind]}">${e.dday<0?'지남':ddtxt(e.dday)}</td>
+ <td><span class="pill">${KN[e.kind]}</span>${esc(e.label)}</td><td>${esc(e.grade)}</td><td class="ap">${esc(e.basis)}</td></tr>`).join('');
+// 공식 발표
+const PR=D.press, todayS=D.today;
+document.getElementById('press').innerHTML=PR.items.length?PR.items.map(x=>`<li><span class="pill">${esc(x.src)}</span><a href="${esc(x.link)}" target="_blank" rel="noopener">${x.first===todayS?'<span class="new">NEW</span>':''}${esc(x.title)}</a>
+ <span class="kw">${esc(x.hit.join('·'))}</span><span class="d">${esc(x.date.slice(5).replace('-','/'))}</span></li>`).join(''):'<li class="muted">아직 모인 입시 관련 발표가 없습니다. 매일 쌓입니다.</li>';
+document.getElementById('press-note').textContent=`최근 ${PR.keep_days}일 공식 발표 ${PR.total}건 중 입시 관련 단어가 든 글만 표시 · 오늘 수집: `+
+ Object.entries(PR.status).map(([k,v])=>k+' '+v).join(', ')+' · 두 곳 모두 목록 첫 쪽만 읽혀 매일 모아 둡니다.';
 document.getElementById('tl').innerHTML=D.timeline.map(([y,g,t])=>`<div><div class="y">${esc(y)}</div><div class="g">${esc(g)}</div>${esc(t)}</div>`).join('');
 
 // 정원 (2단 누적: 기존 + 지역의사 증원)
@@ -314,13 +476,15 @@ def med_table() -> dict:
     return {"years": years, "regions": regions, "univs": univs, "note": E.MED_TABLE_NOTE}
 
 
-def build_data(news: dict, now: dt.datetime) -> dict:
+def build_data(news: dict, press: dict, now: dt.datetime) -> dict:
     return {
         "generated": now.strftime("%Y-%m-%d %H:%M KST"), "today": now.strftime("%Y-%m-%d"), "updated": E.UPDATED,
         "key_points": E.KEY_POINTS, "timeline": E.TIMELINE, "quota": E.QUOTA, "quota_note": E.QUOTA_NOTE, "med_table": med_table(), "semi": E.SEMI, "semi_trend": E.SEMI_TREND, "semi_note": E.SEMI_NOTE, "semi_susi": E.SEMI_SUSI,
         "cuts": E.CUTS, "school_types": E.SCHOOL_TYPES, "gifted": E.GIFTED, "gifted_rate": E.GIFTED_RATE,
         "science_seoul": E.SCIENCE_SEOUL, "science_note": E.SCIENCE_NOTE, "jasago": E.JASAGO_NOTE,
         "univs": E.UNIVS, "advice": E.ADVICE, "subjects": E.SUBJECTS, "sources": E.SOURCES, "news": news,
+        "events": events_view(now), "grades": E.GRADES, "press": press_view(press, now),
+        "stale_days": (now.date() - dt.date.fromisoformat(E.UPDATED)).days, "stale_limit": E.STALE_DAYS,
     }
 
 
@@ -390,9 +554,14 @@ def render_pdf(d: dict, path: Path) -> Path:
             pg.t(body, 8, SUB, ind=0.02, lh=0.0145, w=100)
             pg.y -= 0.004
         pg.y -= 0.006
-        pg.t("학생 타임라인", 10, bold=True)
-        for y, g, txt in d["timeline"]:
-            pg.t(f"{y} ({g})  {txt}", 8.2, ind=0.01, lh=0.0148)
+        if d["stale_days"] > d["stale_limit"]:
+            pg.t(f"※ 정리 데이터가 {d['stale_days']}일 전({d['updated']}) 기준 — 기준일 이후 입시 관련 공식 발표 {d['press']['since_updated']}건", 8, "#a15c00", bold=True)
+        pg.t("다가오는 일정 (D-day)", 10, bold=True)
+        KCOL = {"hs": S1, "univ": S2, "school": S3}
+        for e in [e for e in d["events"] if e["dday"] >= 0][:7]:
+            dd = "D-day" if e["dday"] == 0 else f"D-{e['dday']:,}"
+            pg.t(f"{dd:>8}  {e['date']} ({e['grade']})  {e['label']}" + (f"  · {e['basis']}" if e["approx"] else ""),
+                 8.2, KCOL[e["kind"]], ind=0.01, lh=0.0148)
         pg.y -= 0.01
         h = 0.2
         ax = pg.fig.add_axes([0.08, pg.y - h, 0.38, h - 0.03])
@@ -504,10 +673,14 @@ def render_pdf(d: dict, path: Path) -> Path:
         pg.close()
 
         pno += 1
-        pg = Page(pdf, "⑦ 이번 주 교육 뉴스 (최근 7일)", pno)
+        pg = Page(pdf, "⑦ 공식 발표 · ⑧ 이번 주 교육 뉴스", pno)
+        pg.t("■ 공식 발표 (교육부·서울시교육청, 입시 관련)", 9.5, S1, bold=True)
+        for x in d["press"]["items"][:10] or [{"title": "아직 모인 발표 없음", "src": "", "date": "", "link": ""}]:
+            pg.t(f"· [{x['src']}] {x['title']}  {x['date'][5:]}", 8, ind=0.01, lh=0.0145, w=104, url=x["link"] or None)
+        pg.y -= 0.01
         for lab, items in d["news"].items():
             if pg.y < 0.12:
-                pg.close(); pno += 1; pg = Page(pdf, "⑦ 이번 주 교육 뉴스 (계속)", pno)
+                pg.close(); pno += 1; pg = Page(pdf, "⑧ 이번 주 교육 뉴스 (계속)", pno)
             pg.t(f"■ {lab}", 9.5, S1, bold=True)
             for n in items[:6] or [{"title": "이번 주 기사 없음", "link": "", "source": "", "date": ""}]:
                 pg.t(f"· {n['title']}  ({n['source']} {n['date']})", 8, ind=0.01, lh=0.0145, w=104, url=n["link"] or None)
@@ -549,7 +722,15 @@ def main(argv=None):
     out = Path(os.path.expanduser(a.outdir))
     (out / "archive").mkdir(parents=True, exist_ok=True)
     news = demo_news() if a.demo else {lab: fetch_news(lab, q) for lab, q in E.NEWS_QUERIES}
-    d = build_data(news, now)
+    press_path = out / "press.json"
+    try:
+        prev = json.loads(press_path.read_text(encoding="utf-8"))
+    except Exception:
+        prev = {}
+    press = demo_press(now) if a.demo else fetch_press(prev, now)
+    if not a.demo:
+        press_path.write_text(json.dumps(press, ensure_ascii=False, indent=0), encoding="utf-8")
+    d = build_data(news, press, now)
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""

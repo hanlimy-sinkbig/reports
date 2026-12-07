@@ -223,7 +223,11 @@ def _header(fig, data, page, title):
 def page_indices(pdf, data, pno):
     fig = plt.figure(figsize=A4)
     _header(fig, data, pno, "모닝 마켓 브리핑 ① 주요 지수")
-    y = _text_block(fig, 0.06, 0.905, [_strip(s) for s in data["summary"]], size=9, lh=0.019)
+    lines = [_strip(s) for s in data["summary"]]
+    ev = ((data.get("schedule") or {}).get("events") or [])[:6]
+    if ev:   # 이번 주 일정 한 줄 (2026-12 추가)
+        lines.append("이번 주 일정: " + " · ".join(f"{e['day'][5:].replace('-', '/')} {(e['time'] + ' ') if e['time'] else ''}{e['name']}" for e in ev))
+    y = _text_block(fig, 0.06, 0.905, lines, size=9, lh=0.019)
     # 지수 표
     y -= 0.008
     cols = [0.06, 0.30, 0.45, 0.57, 0.69, 0.80]

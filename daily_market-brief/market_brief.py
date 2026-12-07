@@ -56,6 +56,9 @@ except ImportError:  # pragma: no cover
     requests = None
 
 KST = dt.timezone(dt.timedelta(hours=9))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import market_extra as X  # noqa: E402
+EXTRA_DIR = Path(".")        # DART 고유번호 표 보관 폴더 (main 에서 출력 폴더로 지정)
 
 # ---------------------------------------------------------------------------
 # 1. 설정: 지수 · 유니버스 · 연관 종목
@@ -739,6 +742,19 @@ def build(source, top_n: int = 3, watch: list[str] | None = None, news_on: bool 
         item["llm"] = llm_comment(item) if news_on and not demo else None
         key_stocks.append(item)
 
+    # (4) 기간별 섹터 강도 (1일·1주·1개월·3개월)
+    periods = [(1, "1일"), (5, "1주"), (20, "1개월"), (60, "3개월")]
+    sector_periods = {
+        "US": [{"sector": n, "vals": [last_change(hist[t], k) for k, _ in periods]} for t, n in US_SECTOR_ETF.items() if t in hist],
+        "KR": [{"sector": r["sector"], "vals": [next((x["r1"] for x in weighted_sector_n(KR_UNIVERSE, hist, caps, k) if x["sector"] == r["sector"]), None)
+                                                 for k, _ in periods]} for r in kr_sec],
+        "labels": [lab for _, lab in periods]}
+    for m in ("US", "KR"):
+        sector_periods[m].sort(key=lambda r: -(r["vals"][2] if r["vals"][2] is not None else -999))
+
+    # (5) 이번 주 일정 · 공시
+    extra = X.demo(dt.datetime.now(KST), US_UNIVERSE, KR_UNIVERSE) if demo else extras(source)
+
     asof_us = hist["^IXIC"].index[-1].strftime("%Y-%m-%d") if "^IXIC" in hist else "-"
     asof_kr = hist["^KS11"].index[-1].strftime("%Y-%m-%d") if "^KS11" in hist else "-"
     return clean({
@@ -747,8 +763,59 @@ def build(source, top_n: int = 3, watch: list[str] | None = None, news_on: bool 
         "summary": market_summary(idx_rows, us_etf, kr_sec),
         "indices": idx_rows, "main_charts": main_charts,
         "us_etf": us_etf, "kr_sector": kr_sec, "us_sector_w": us_sec_w, "treemaps": treemaps,
-        "key_stocks": key_stocks,
+        "key_stocks": key_stocks, "sector_periods": sector_periods,
+        "schedule": extra["schedule"], "sec": extra["sec"], "dart": extra["dart"], "extra_status": extra["status"],
     })
+
+
+def weighted_sector_n(universe: dict, hist: dict, caps: dict, days: int) -> list[dict]:
+    """weighted_sector 의 기간 버전 (days 거래일 수익률)"""
+    agg: dict[str, list] = {}
+    for t, (n, sec, w) in universe.items():
+        if t in hist:
+            r = last_change(hist[t], days)
+            if r is not None:
+                agg.setdefault(sec, []).append((r, caps.get(t) or w))
+    return [{"sector": sec, "r1": sum(r * c for r, c in lst) / sum(c for _, c in lst)} for sec, lst in agg.items()]
+
+
+def extras(source) -> dict:
+    """이번 주 경제·실적 일정, SEC·DART 공시. 하나가 실패해도 나머지는 그대로."""
+    status, now = {}, dt.datetime.now(KST)
+
+    def get(url, headers=None, params=None):
+        def once():
+            r = requests.get(url, headers=headers or {"User-Agent": "Mozilla/5.0"}, params=params, timeout=30)
+            r.raise_for_status()
+            return r
+        return NR.retry(once, url[:70])
+    try:
+        earn = X.fetch_earnings(source.yf, US_UNIVERSE)
+        status["실적 일정"] = f"{len(earn)}개 종목"
+    except Exception as e:  # noqa: BLE001
+        earn = []
+        status["실적 일정"] = "오류"
+        NR.fail("실적 일정", e)
+    sched = X.week_schedule(now, earn)
+    try:
+        sec = X.sec_filings(get, {t: v[0] for t, v in US_UNIVERSE.items()})
+        status["SEC"] = f"{len(sec)}건"
+    except Exception as e:  # noqa: BLE001
+        sec = []
+        status["SEC"] = "오류"
+        NR.fail("SEC 공시", e)
+    dart = []
+    key = X.dart_key()
+    if not key:
+        status["DART"] = "키 없음"
+    else:
+        try:
+            dart = X.dart_filings(get, key, KR_UNIVERSE, EXTRA_DIR)
+            status["DART"] = f"{len(dart)}건"
+        except Exception as e:  # noqa: BLE001
+            status["DART"] = "오류"
+            NR.fail("DART 공시", e)
+    return {"schedule": sched, "sec": sec, "dart": dart, "status": status}
 
 
 # ---------------------------------------------------------------------------
@@ -829,6 +896,20 @@ th:first-child,td:first-child{text-align:left}
 .notes li{margin:4px 0}
 .muted{color:var(--text-muted);font-size:12.5px}
 .legend-note{font-size:12.5px;color:var(--text-secondary);margin:6px 0 0}
+.tile svg{display:block;width:100%;height:28px;margin-top:4px}
+.sch{display:grid;grid-template-columns:86px 1fr;gap:0 10px}
+.sch .d{font-weight:650;font-size:13px;padding:7px 0;border-bottom:1px solid var(--border);white-space:nowrap}
+.sch .d.today{color:var(--accent)}
+.sch .evs{padding:5px 0;border-bottom:1px solid var(--border);display:flex;flex-wrap:wrap;gap:5px}
+.ev{display:inline-flex;gap:5px;align-items:baseline;font-size:13px;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface-0)}
+.ev b{font-variant-numeric:tabular-nums;font-size:12px}.ev.fed,.ev.kr{border-color:var(--s4)}.ev.us{border-color:var(--s1)}.ev.earn{border-color:var(--s3)}
+.ev .k{font-size:11px;font-weight:700}.ev.fed .k,.ev.kr .k{color:var(--s4)}.ev.us .k{color:var(--s1)}.ev.earn .k{color:var(--s3)}
+table.sp td{text-align:center;font-variant-numeric:tabular-nums;padding:6px 4px;border-bottom:2px solid var(--surface-1)}
+table.sp td:first-child{text-align:left;font-weight:600}table.sp th{text-align:center}table.sp th:first-child{text-align:left}
+.fl{list-style:none;margin:0;padding:0}.fl li{padding:7px 0;border-bottom:1px solid var(--border);font-size:13.5px}.fl li:last-child{border-bottom:none}
+.fl a{color:var(--text-primary);text-decoration:none}.fl a:hover{text-decoration:underline}
+.fl .hot{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--s2);border-radius:4px;padding:0 5px;margin-right:4px}
+.fl .m{color:var(--text-muted);font-size:12px;margin-left:4px}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 </style>
 </head>
@@ -841,12 +922,13 @@ footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 __DEMO__
 <nav>
   <a href="#s1">① 지수</a><a href="#s2">② 섹터 히트맵</a><a href="#s3">③ 주요 종목 차트</a>
-  <a href="#s4">④ 선정 이유·뉴스</a><a href="#s5">⑤ 연관 종목 분석</a>
+  <a href="#s4">④ 선정 이유·뉴스</a><a href="#s5">⑤ 연관 종목 분석</a><a href="#s6">⑥ 주요 공시</a>
 </nav>
 
 <section id="s1">
   <h2><span class="num">①</span>나스닥 · 코스피 주요 지수</h2>
   <div class="card" style="margin-bottom:14px"><ul class="summary" id="summary" style="margin:0;padding-left:18px"></ul></div>
+  <div class="card" style="margin-bottom:14px"><h3>이번 주 일정 <span class="muted">— 경제 지표·중앙은행·실적 발표 (한국 시간)</span></h3><div id="sched"></div></div>
   <div class="tiles" id="tiles"></div>
   <div class="grid g2" id="idx-charts"></div>
 </section>
@@ -858,6 +940,8 @@ __DEMO__
     <div class="card"><h3>코스피 대형주 (업종별, 면적=시가총액)</h3><div id="tm-KR" class="chart tm"></div></div>
     <div class="card"><h3>미국 섹터 ETF 전일 등락</h3><div id="bar-US" class="chart bar"></div></div>
     <div class="card"><h3>국내 업종(대형주 시총가중) 전일 등락</h3><div id="bar-KR" class="chart bar"></div></div>
+    <div class="card"><h3>미국 섹터 기간별 강도 <span class="muted">— 1개월 순</span></h3><div class="tbl-wrap" id="sp-US"></div></div>
+    <div class="card"><h3>국내 업종 기간별 강도 <span class="muted">— 1개월 순</span></h3><div class="tbl-wrap" id="sp-KR"></div></div>
   </div>
   <p class="legend-note">히트맵 색: 진한 빨강 = 큰 상승, 회색 = 보합, 진한 파랑 = 큰 하락 (±3%에서 최대 농도). 타일에 마우스를 올리면 수치가 표시됩니다.</p>
 </section>
@@ -878,8 +962,17 @@ __DEMO__
   <div id="peers"></div>
 </section>
 
+<section id="s6">
+  <h2><span class="num">⑥</span>주요 공시 <span class="muted" style="font-size:13px;font-weight:400">최근 3일 · 유니버스 대형주</span></h2>
+  <div class="grid g2">
+    <div class="card"><h3>🇺🇸 미국 (SEC)</h3><div id="sec"></div></div>
+    <div class="card"><h3>🇰🇷 한국 (DART)</h3><div id="dart"></div></div>
+  </div>
+  <p class="legend-note" id="extra-status"></p>
+</section>
+
 <footer>
-  데이터: Yahoo Finance(yfinance), 뉴스: Google News RSS. 자동 생성된 참고 자료이며 투자 권유가 아닙니다.
+  데이터: Yahoo Finance(yfinance), 뉴스: Google News RSS, 공시: SEC EDGAR·OpenDART, 일정: 연준·미 노동통계국·한국은행 발표. 자동 생성된 참고 자료이며 투자 권유가 아닙니다.
   지연·누락된 데이터가 있을 수 있으니 중요한 결정 전에는 원 출처를 확인하세요. · market_brief.py
 </footer>
 </div>
@@ -907,11 +1000,29 @@ const baseLayout = (extra={}) => Object.assign({
 const DIV = [[0,'#1c5cab'],[0.25,'#6da7ec'],[0.5,C.neutral],[0.75,'#f08a89'],[1,'#c22f2e']];
 
 // ---------- ① 지수 ----------
+function spark(v, r){ // 최근 30거래일 추이선
+  v=(v||[]).filter(x=>x!=null); if(v.length<2) return '';
+  const lo=Math.min(...v), hi=Math.max(...v), W=120, H=28, X=i=>(i*(W-2)/(v.length-1)+1).toFixed(1), Y=x=>(H-2-(x-lo)/((hi-lo)||1)*(H-4)).toFixed(1);
+  const col = v.at(-1)>=v[0] ? C.up : C.down;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-label="30일 추이"><polyline points="${v.map((x,i)=>X(i)+','+Y(x)).join(' ')}" fill="none" stroke="${col}" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
+   <circle cx="${X(v.length-1)}" cy="${Y(v.at(-1))}" r="2" fill="${col}"/></svg>`;
+}
+// 이번 주 일정
+(function(){
+  const S=(D.schedule||{}).events||[], el=document.getElementById('sched'), W='일월화수목금토', K={fed:'연준',us:'미국',kr:'한국',earn:'실적'};
+  if(!S.length){el.innerHTML='<p class="muted">앞으로 7일 안에 등록된 일정이 없습니다.</p>';return;}
+  const by={}; S.forEach(e=>(by[e.day]=by[e.day]||[]).push(e));
+  const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+  el.innerHTML='<div class="sch">'+Object.entries(by).map(([d,es])=>{const w=W[new Date(d+'T00:00:00').getDay()];
+    return `<div class="d${d===today?' today':''}">${+d.slice(5,7)}/${+d.slice(8)} (${w})${d===today?' 오늘':''}</div><div class="evs">`+
+    es.map(e=>`<span class="ev ${e.kind}" title="${esc(e.local)}"><span class="k">${K[e.kind]||''}</span>${e.time?`<b>${e.time}</b>`:''}${esc(e.name)}</span>`).join('')+'</div>'}).join('')+'</div>'+
+    `<p class="legend-note">시각은 한국 시간(미국 지표 22:30·FOMC 04:00 무렵, 서머타임 땐 1시간 빠름) · 실적은 미국 현지 날짜(장 전·후 발표라 한국 시간 그날 밤~다음 날 아침)${D.schedule.stale?' · ⚠ 경제 일정 목록 갱신 필요(market_extra.py ECON)':''}</p>`;
+})();
 document.getElementById('summary').innerHTML = D.summary.map(s=>`<li>${s}</li>`).join('');
 document.getElementById('tiles').innerHTML = D.indices.map(r=>`
   <div class="tile"><div class="lab">${esc(r.name)} <span class="muted">${r.date}</span></div>
   <div class="val">${fmt(r.close, r.close>1000?2:2)}</div>
-  <div class="chg ${cls(r.r1)}">${sgn(r.r1)} <span class="muted">5일 ${sgn(r.r5,1)} · 1개월 ${sgn(r.r20,1)}</span></div></div>`).join('');
+  <div class="chg ${cls(r.r1)}">${sgn(r.r1)} <span class="muted">5일 ${sgn(r.r5,1)} · 1개월 ${sgn(r.r20,1)}</span></div>${spark(r.spark, r.r20)}</div>`).join('');
 
 function candle(el, p, height){
   const traces = [
@@ -956,6 +1067,13 @@ function sectorBar(el, rows){
       yaxis:{automargin:true, gridcolor:'rgba(0,0,0,0)'}, bargap:0.35}), cfg);
 }
 sectorBar('bar-US', D.us_etf); sectorBar('bar-KR', D.kr_sector);
+// 기간별 섹터 강도 (히트맵 표)
+function heatCell(v, lim){ if(v==null) return '<td class="muted">–</td>';
+  const a=Math.min(1,Math.abs(v)/lim), bg=v>=0?`rgba(214,59,58,${(0.12+0.78*a).toFixed(2)})`:`rgba(42,111,208,${(0.12+0.78*a).toFixed(2)})`;
+  return `<td style="background:${bg};color:${a>0.55?'#fff':'inherit'}">${(v>0?'+':'')+v.toFixed(1)}%</td>`;}
+['US','KR'].forEach(m=>{const SP=D.sector_periods||{}, rows=SP[m]||[], lims=[2,4,8,15];
+  document.getElementById('sp-'+m).innerHTML=rows.length?`<table class="sp"><thead><tr><th>${m==='US'?'섹터':'업종'}</th>${SP.labels.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>`+
+   rows.map(r=>`<tr><td>${esc(r.sector)}</td>${r.vals.map((v,k)=>heatCell(v,lims[k])).join('')}</tr>`).join('')+'</tbody></table><p class="legend-note">색 농도 기준: 1일 ±2% · 1주 ±4% · 1개월 ±8% · 3개월 ±15%에서 가장 진함</p>':'<p class="muted">데이터 없음</p>';});
 
 // ---------- ③ 주요 종목 차트 ----------
 const sc = document.getElementById('stock-charts');
@@ -977,6 +1095,20 @@ D.key_stocks.forEach((k,i)=>{
     margin:{l:10,r:52,t:6,b:26}}), cfg);
 });
 
+// ---------- ⑥ 공시 (④에서도 씀) ----------
+function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '+x.items.join(', '):''));
+  return `<li>${x.hot?'<span class="hot">주요</span>':''}<b>${esc(x.name)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(t)}</a>
+   <span class="m">${x.form?esc(x.form)+' · ':''}${esc((x.date||'').slice(5).replace('-','/'))}</span></li>`;}
+(function(){const st=D.extra_status||{};
+  const box=(id,arr,key,empty)=>{const el=document.getElementById(id);
+    el.innerHTML=arr.length?`<ul class="fl">${arr.slice(0,25).map(filingLi).join('')}</ul>${arr.length>25?`<p class="muted">외 ${arr.length-25}건</p>`:''}`
+     :`<p class="muted">${st[key]==='오류'?'<b>데이터 없음</b> — 오늘은 가져오지 못했습니다.':st[key]==='키 없음'?'OpenDART 인증키(DART_API_KEY)가 연결되면 표시됩니다.':empty}</p>`;};
+  box('sec',D.sec||[],'SEC','최근 3일 주요 공시가 없습니다.');
+  box('dart',D.dart||[],'DART','최근 3일 공시가 없습니다.');
+  document.getElementById('extra-status').textContent='주요 = 미국 8-K의 실적 발표·주요 계약·임원 변경 등, 한국은 잠정실적·공급계약·증자·자사주·배당 등 · 오늘 수집: '+
+    Object.entries(st).map(([k,v])=>k+' '+v).join(', ');
+})();
+
 // ---------- ④ 선정 이유 · 뉴스 ----------
 document.getElementById('stock-news').innerHTML = D.key_stocks.map(k=>`
   <div class="card stock">
@@ -987,6 +1119,8 @@ document.getElementById('stock-news').innerHTML = D.key_stocks.map(k=>`
     <ul class="reasons">${k.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}
       <li>5일 ${sgn(k.stats.r5,1)} · 1개월 ${sgn(k.stats.r20,1)} · 60일선 ${k.stats.above_ma60?'위':'아래'}</li></ul>
     ${k.llm ? `<div class="llm"><b>뉴스 요약</b> · ${esc(k.llm)}</div>` : ''}
+    ${(()=>{const f=[...(D.sec||[]),...(D.dart||[])].filter(x=>x.ticker===k.ticker).slice(0,4);
+      return f.length?`<b style="font-size:13.5px">최근 공시</b><ul class="fl" style="margin-bottom:8px">${f.map(filingLi).join('')}</ul>`:''})()}
     <b style="font-size:13.5px">관련 최신 뉴스</b>
     ${k.news.length ? `<ul class="news">${k.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
       <span class="src">${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>` : '<p class="muted">최근 3일 내 검색된 뉴스가 없습니다.</p>'}
@@ -1065,6 +1199,9 @@ def main(argv=None):
         log("주말이라 건너뜁니다 (--force 로 강제 실행)")
         return
 
+    global EXTRA_DIR
+    EXTRA_DIR = outdir
+    outdir.mkdir(parents=True, exist_ok=True)
     source = DemoSource() if args.demo else LiveSource()
     data = build(source, top_n=args.top, watch=args.watch, news_on=not args.no_news, demo=args.demo)
     data["fails"] = list(NR.FAILS)

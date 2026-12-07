@@ -58,6 +58,7 @@ except ImportError:  # pragma: no cover
 KST = dt.timezone(dt.timedelta(hours=9))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import market_extra as X  # noqa: E402
+import glossary as G  # noqa: E402
 EXTRA_DIR = Path(".")        # DART 고유번호 표 보관 폴더 (main 에서 출력 폴더로 지정)
 
 # ---------------------------------------------------------------------------
@@ -912,6 +913,18 @@ table.sp td:first-child{text-align:left;font-weight:600}table.sp th{text-align:c
 .fl a{color:var(--text-primary);text-decoration:none}.fl a:hover{text-decoration:underline}
 .fl .hot{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--s2);border-radius:4px;padding:0 5px;margin-right:4px}
 .fl .m{color:var(--text-muted);font-size:12px;margin-left:4px}
+.gloss summary{cursor:pointer;list-style:none}.gloss summary::-webkit-details-marker{display:none}
+.gloss summary h3{display:inline;margin:0}.gloss summary::before{content:"▸";display:inline-block;width:16px;color:var(--text-muted);transition:transform .15s}
+.gloss[open] summary::before{transform:rotate(90deg)}
+.gtop{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 4px}
+.gtop input{flex:0 1 260px;font:inherit;font-size:13.5px;padding:6px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-0);color:var(--text-primary)}
+#gtoday{font-size:12.5px;color:var(--text-secondary)}#gtoday a{color:inherit}
+.gcat h4{font-size:14px;margin:14px 0 4px;color:var(--text-secondary)}
+.gl{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,760px),1fr));gap:0 18px}
+.gl li{font-size:13.5px;padding:5px 0;border-bottom:1px solid var(--border);line-height:1.45}
+.gl .gf{color:var(--text-muted);font-size:12px}
+.gl li.td b::after{content:"오늘";font-size:10px;font-weight:700;color:#fff;background:var(--accent);border-radius:4px;padding:0 4px;margin-left:4px;vertical-align:1px}
+.gl li.hide,.gcat.hide{display:none}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 </style>
 </head>
@@ -931,6 +944,7 @@ __DEMO__
   <h2><span class="num">①</span>나스닥 · 코스피 주요 지수</h2>
   <div class="card" style="margin-bottom:14px"><ul class="summary" id="summary" style="margin:0;padding-left:18px"></ul></div>
   <div class="card" style="margin-bottom:14px"><h3>이번 주 일정 <span class="muted">— 경제 지표·중앙은행·실적 발표 (한국 시간)</span></h3><div id="sched"></div></div>
+  __GLOSSARY__
   <div class="tiles" id="tiles"></div>
   <div class="grid g2" id="idx-charts"></div>
 </section>
@@ -1001,6 +1015,22 @@ const baseLayout = (extra={}) => Object.assign({
 // 한국식 다이버징 색: 파랑(하락) - 회색(0) - 빨강(상승)
 const DIV = [[0,'#1c5cab'],[0.25,'#6da7ec'],[0.5,C.neutral],[0.75,'#f08a89'],[1,'#c22f2e']];
 
+// ---------- 용어 정리 (오늘 자료에 나온 용어 표시 · 찾기) ----------
+(function(){
+  const txt=[...(D.key_stocks||[]).flatMap(k=>[...(k.news||[]).map(n=>n.title),k.llm||'']),
+    ...(D.sec||[]).flatMap(x=>[x.form,x.form_ko,...(x.items||[])]),...(D.dart||[]).map(x=>x.title),
+    ...((D.schedule||{}).events||[]).map(e=>e.name),...(D.summary||[])].join(' \n ');
+  const re=k=>/^[A-Za-z0-9&\-\/. ]+$/.test(k)?new RegExp('(?<![A-Za-z])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![A-Za-z])'):null;
+  const hits=[];
+  document.querySelectorAll('#gloss li[data-k]').forEach(li=>{let ks=[];try{ks=JSON.parse(li.dataset.k)}catch(e){}
+    if(ks.some(k=>{try{const r=re(k);return r?r.test(txt):txt.includes(k)}catch(e){return txt.includes(k)}})){li.classList.add('td');hits.push(li);}});
+  const gt=document.getElementById('gtoday');
+  if(hits.length){gt.innerHTML='오늘 나온 용어: '+hits.map((li,i)=>{li.id='g'+i;return `<a href="#g${i}">${esc(li.querySelector('b').textContent)}</a>`}).join(', ');
+    gt.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{document.getElementById('gq').value='';filter('');}));}
+  function filter(q){q=q.trim().toLowerCase();
+    document.querySelectorAll('#gloss .gcat').forEach(c=>{let n=0;c.querySelectorAll('li').forEach(li=>{const h=q&&!li.textContent.toLowerCase().includes(q);li.classList.toggle('hide',h);if(!h)n++;});c.classList.toggle('hide',!n);});}
+  document.getElementById('gq').addEventListener('input',e=>filter(e.target.value));
+})();
 // ---------- ① 지수 ----------
 function spark(v, r){ // 최근 30거래일 추이선
   v=(v||[]).filter(x=>x!=null); if(v.length<2) return '';
@@ -1182,6 +1212,7 @@ def render(data: dict) -> str:
     return (HTML_TEMPLATE
             .replace("__DATA__", payload)
             .replace("__DEMO__", demo)
+            .replace("__GLOSSARY__", G.render_html())
             .replace("__DATE__", data["generated"][:10])
             .replace("__GENERATED__", html.escape(data["generated"]))
             .replace("__ASOF_US__", data["asof_us"])

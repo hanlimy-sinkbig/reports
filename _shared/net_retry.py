@@ -11,6 +11,12 @@
     ...
     page = NR.inject_banner(page)        # </header> 바로 뒤에 '가져오지 못한 데이터' 안내를 넣음
 
+배너 규칙 (2026-12)
+- 시세·순위처럼 뼈대가 되는 데이터가 실패하면 바로 맨 위 배너.
+- OPTIONAL(추가 뉴스 피드·공식 발표·거래 기록·가격 등) 실패는 맨 아래 '출처 상태'에만 작게 적고,
+  같은 출처가 STREAK_DAYS(3)일 이어서 실패해야 배너에 올림. 연속 일수는 각 리포트 폴더의 fail_streak.json.
+  → NR.inject_banner(page, state_dir=리포트 폴더)
+
 재시도 규칙
 - 연결 오류·시간 초과·429(요청 과다)·5xx(서버 오류)만 재시도합니다. 404 같은 오류는 다시 해도 같으므로 바로 포기.
 - 기본 3번 시도, 대기 3초 → 6초 (+0~1초 무작위). 429에 Retry-After가 있으면 그 값(최대 30초)을 따릅니다.
@@ -83,10 +89,77 @@ def banner_html(fails: list[str] | None = None) -> str:
             '보통 다음 실행 때 돌아옵니다.</div>')
 
 
-def inject_banner(page: str, fails: list[str] | None = None) -> str:
-    b = banner_html(fails)
-    if not b:
-        return page
-    if "</header>" in page:
-        return page.replace("</header>", "</header>\n" + b, 1)
-    return page.replace('<div class="wrap">', '<div class="wrap">' + b, 1)
+# ---------------------------------------------------------------- 보조 출처: 조용히 표시 (2026-12)
+#  '있으면 좋은' 출처(추가 뉴스 피드·공식 발표·거래 기록·가격 등)는 하루 실패해도 맨 위 배너를 띄우지 않고
+#  페이지 맨 아래 '출처 상태'에만 작게 적습니다. 같은 출처가 STREAK_DAYS일 이어서 실패하면 그때 배너에 올립니다.
+#  시세·순위처럼 페이지의 뼈대가 되는 데이터는 지금처럼 바로 배너에 뜹니다.
+OPTIONAL = ("피드·", "뉴스·", "공식 발표·", "MLB 거래", "MLB 선수", "MLB 팀 정보", "농산물 가격", "오늘의 음식 뉴스")
+STREAK_DAYS = 3
+STREAK_FILE = "fail_streak.json"
+
+
+def is_optional(label: str) -> bool:
+    return any(label.startswith(p) for p in OPTIONAL)
+
+
+def update_streaks(state_dir, fails: list[str], today: str | None = None) -> dict:
+    """state_dir/fail_streak.json 에 출처별 연속 실패 일수를 기록. 오늘 실패하지 않은 출처는 지움."""
+    import datetime as _dt
+    import json as _json
+    from pathlib import Path as _P
+    path = _P(state_dir) / STREAK_FILE
+    today = today or _dt.date.today().isoformat()
+    try:
+        old = _json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        old = {}
+    new = {}
+    for f in fails:
+        o = old.get(f)
+        if o and o.get("last") == today:
+            new[f] = o                                            # 같은 날 다시 실행
+        elif o and (_dt.date.fromisoformat(today) - _dt.date.fromisoformat(o["last"])).days <= 3:
+            new[f] = {"n": o.get("n", 1) + 1, "last": today, "since": o.get("since", o["last"])}   # 주말·휴장 건너뜀 허용
+        else:
+            new[f] = {"n": 1, "last": today, "since": today}
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(_json.dumps(new, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:  # noqa: BLE001
+        _log(f"실패 기록 저장 못 함: {e}")
+    return new
+
+
+def status_html(quiet: list[tuple[str, int]]) -> str:
+    if not quiet:
+        return ""
+    items = ", ".join(f"{html.escape(f)}({n}일째)" for f, n in quiet)
+    return ('<div class="src-status" style="max-width:1180px;margin:18px auto 30px;padding:0 16px;font-size:12px;'
+            'color:#8a867c;line-height:1.6">출처 상태 · 오늘 못 받은 보조 출처: ' + items +
+            f' — 해당 칸만 비어 있고 나머지는 정상입니다. {STREAK_DAYS}일 넘게 이어지면 맨 위에 알림이 뜹니다.</div>')
+
+
+def inject_banner(page: str, fails: list[str] | None = None, state_dir=None) -> str:
+    """맨 위 배너(뼈대 데이터 실패 + 오래 이어진 보조 출처 실패)와 맨 아래 출처 상태(나머지 보조 출처)를 넣는다.
+    state_dir 을 주면 연속 실패 일수를 그 폴더에 기록해 판단하고, 안 주면 보조 출처도 배너에 올리지 않는다."""
+    fails = FAILS if fails is None else fails
+    st = update_streaks(state_dir, fails) if state_dir is not None else {}
+    loud, quiet = [], []
+    for f in fails:
+        n = st.get(f, {}).get("n", 1)
+        if not is_optional(f):
+            loud.append(f)
+        elif n >= STREAK_DAYS:
+            loud.append(f"{f} ({n}일째)")
+        else:
+            quiet.append((f, n))
+    b = banner_html(loud)
+    if b:
+        if "</header>" in page:
+            page = page.replace("</header>", "</header>\n" + b, 1)
+        else:
+            page = page.replace('<div class="wrap">', '<div class="wrap">' + b, 1)
+    q = status_html(quiet)
+    if q:
+        page = page.replace("</body>", q + "</body>", 1) if "</body>" in page else page + q
+    return page

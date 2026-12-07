@@ -1086,7 +1086,7 @@ def main(argv=None):
             pass
 
     suffix = "_demo" if args.demo else ""
-    page = NR.inject_banner(render(data))
+    page = NR.inject_banner(render(data), state_dir=outdir)
     if args.layout == "site":
         dated = save_site(outdir, data, page, now, suffix, not args.no_pdf, args.keep_days)
     else:

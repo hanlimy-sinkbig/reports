@@ -843,7 +843,7 @@ def main(argv=None):
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
-    page = NR.inject_banner(render_html(d, a.demo))
+    page = NR.inject_banner(render_html(d, a.demo), state_dir=out)
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

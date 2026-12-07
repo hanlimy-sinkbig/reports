@@ -55,6 +55,7 @@ jobs:
         timeout-minutes: 15
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 선택(없어도 동작)
+          DART_API_KEY: ${{ secrets.DART_API_KEY }}             # 한국 공시(OpenDART) — 3단계에서 사용 예정, 없어도 동작
         run: |
           python daily_market-brief/market_brief.py --layout site --outdir _site/daily_market-brief \
             ${{ inputs.force && '--force' || '' }}

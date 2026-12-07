@@ -114,8 +114,9 @@ nav button.on{color:var(--fg);border-bottom-color:var(--acc)}
 nav button.on b{color:var(--acc)}
 nav button .w{color:var(--warn)}
 main{flex:1;position:relative;min-height:0}
-iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);display:none}
-iframe.on{display:block}
+/* display 대신 visibility 로 숨김: 아이폰·아이패드 사파리에서 display 전환 시 이전 탭 화면이 남아 보이는 문제 방지 */
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden;z-index:0}
+iframe.on{visibility:visible;z-index:1}
 .empty{padding:40px 20px;color:var(--sub);text-align:center}
 </style></head>
 <body>

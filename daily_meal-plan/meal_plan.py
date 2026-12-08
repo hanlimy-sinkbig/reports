@@ -5,11 +5,12 @@
 =================================
 매일 아침 이번달(+다음달) 식단 달력과 오늘의 음식 뉴스 10개를 웹페이지·PDF 로 GitHub Pages 에 게시합니다.
 
-  ① 테마 버튼(#고기 #야채 #국물 …)  → 누르면 달력이 그 테마 메뉴로 바뀜
-  ② 달력: 하루 3가지 (집밥 🍳 · 밀키트 📦 · 가끔 배달 🛵) → 메뉴를 누르면 레시피/밀키트 주문/배달 음식점
+  ① 큰 테마(🍽️ 전체 · 🍳 요리 · 📦 조리 · 🛵 배달) → 누르면 아래에 작은 테마(#고기 #국물 …)가 뜸
+     · 요리 = 레시피, 조리 = 밀키트·냉동·즉석식품의 대략적인 종류, 배달 = 치킨·냉면처럼 음식 종류만(가게 이름 없음)
+  ② 달력: 하루 3가지 → 메뉴를 누르면 레시피 / 조리 방법·쇼핑 검색 / 배달앱 검색어
   ③ 오늘의 음식 뉴스 10개 (제목만, Google News RSS)
 
-메뉴·레시피·테마·배달 음식점은 meal_data.py 에서 고칩니다.
+메뉴·레시피·테마, 조리(READY)·배달(DLV) 종류는 meal_data.py 에서 고칩니다.
 같은 달·같은 테마는 매일 다시 만들어도 같은 식단이 나옵니다(메뉴 목록을 바꾸면 새로 짜임).
 
   python meal_plan.py --outdir _site/daily_meal-plan
@@ -64,7 +65,7 @@ KST = dt.timezone(dt.timedelta(hours=9))
 WEEKDAY = "월화수목금토일"
 UA = {"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
 NEWS_QUERY = "음식 OR 식품 OR 외식 OR 맛집 OR 레시피 OR 밀키트 OR 식재료"
-HOME, KIT, DLV = 0, 1, 2
+HOME, KIT, DLV = 0, 1, 2      # 달력 칸 종류: 0=요리(M.DISHES) 1=조리(M.READY) 2=배달(M.DLV)
 
 
 def log(m):
@@ -73,14 +74,10 @@ def log(m):
 
 # ---------------------------------------------------------------- 식단 짜기
 def in_pool(d: dict, theme: str, month: int) -> bool:
-    if theme == "전체":
+    if theme in ("전체", "요리"):
         return True
     if theme == "제철":
         return month in d["season"]
-    if theme == "밀키트":
-        return d["kit"]
-    if theme == "배달맛집":
-        return bool(d["dl"])
     return theme in d["tags"]
 
 
@@ -106,16 +103,26 @@ def pick(rng: random.Random, cands: list[int], month: int, avoid: set[int], mult
     return rng.choices(pool, weights=ws, k=1)[0]
 
 
+def pick_other(rng: random.Random, items: list[dict], month: int, avoid: set[int]) -> int | None:
+    """조리·배달 종류 하나 고르기 (제철이면 자주, 철 지난 건 드물게)"""
+    fresh = [i for i in range(len(items)) if not items[i]["season"] or month in items[i]["season"]]   # 철 지난 건 빼고
+    pool = [i for i in fresh if i not in avoid] or fresh
+    ws = [(3.0 if month in items[i]["season"] else 0.1) if items[i]["season"] else 1.0 for i in pool]
+    return rng.choices(pool, weights=ws, k=1)[0] if pool else None
+
+
 def plan_month(year: int, month: int, theme: str, variant: int = 0) -> list[list[list[int]]]:
-    """하루마다 [[메뉴번호, 방법], ...] 3개. 방법 0=집밥 1=밀키트 2=배달."""
+    """하루마다 [[번호, 종류], ...] 3개. 종류 0=요리(DISHES) 1=조리(READY) 2=배달(DLV).
+    theme: "전체"(요리 2 + 셋째 칸은 가끔 조리·배달) · "요리"(요리만) · 요리 작은 테마."""
     dishes = M.DISHES
     idx = [i for i, d in enumerate(dishes) if in_pool(d, theme, month)]
     if not idx:
         return []
-    rng = random.Random(f"meal|{year}-{month:02d}|{theme}|{len(dishes)}" + (f"|v{variant}" if variant else ""))
+    rng = random.Random(f"meal|{year}-{month:02d}|{theme}|{len(dishes)}|{len(M.READY)}|{len(M.DLV)}" + (f"|v{variant}" if variant else ""))
     per = min(3, len(idx))
     keep_days = max(0, min(3, len(idx) // per - 1))       # 메뉴가 적은 테마는 반복 허용
     recent: list[list[int]] = []
+    other_recent = {KIT: [], DLV: []}                       # 조리·배달은 최근 5일 안 겹치게
     ndays = calendar.monthrange(year, month)[1]
     out = []
     soup = [i for i in idx if "국물" in dishes[i]["tags"]]
@@ -129,42 +136,37 @@ def plan_month(year: int, month: int, theme: str, variant: int = 0) -> list[list
             for i, f in PRICE_BOOST.items():
                 mult[i] = mult.get(i, 1.0) * f
         avoid = {i for r in recent for i in r} | ate
-        dlv_day = theme != "밀키트" and (theme == "배달맛집" or wd in (4, 5) or rng.random() < 0.15)
+        third = HOME
+        if theme == "전체":                                 # 금·토와 가끔은 배달, 평일 가끔은 조리
+            r = rng.random()
+            third = DLV if (wd in (4, 5) or r < 0.12) else KIT if r < 0.40 else HOME
         picks: list[int] = []
-        if theme == "전체":
-            # 국·찌개 1 + 고기·생선 메인 1 + 별미 1 (배달 날엔 별미를 배달 가능 메뉴로)
+        if theme in ("전체", "요리"):
+            # 국·찌개 1 + 고기·생선 메인 1 + 별미 1
             for cands in (soup, main):
                 p = pick(rng, cands, month, avoid | set(picks), mult)
                 if p is not None:
                     picks.append(p)
-            third = [i for i in idx if i not in soup and (not dlv_day or dishes[i]["dl"])]
-            p = pick(rng, third, month, avoid | set(picks), mult)
-            if p is not None:
-                picks.append(p)
-        while len(picks) < per:
+            if third == HOME:
+                p = pick(rng, [i for i in idx if i not in soup], month, avoid | set(picks), mult)
+                if p is not None:
+                    picks.append(p)
+        want = per - (third != HOME)
+        while len(picks) < want:
             p = pick(rng, idx, month, avoid | set(picks), mult)
             if p is None:                                  # 최근 메뉴를 빼면 모자랄 때만 반복 허용
                 p = pick(rng, idx, month, set(picks), mult)
             if p is None:
                 break
             picks.append(p)
-        modes = []
-        dl_done = False
-        for k, i in enumerate(reversed(picks)):           # 마지막 칸부터 배달 배정
-            d = dishes[i]
-            if theme == "배달맛집":
-                m = DLV
-            elif theme == "밀키트":
-                m = KIT
-            elif dlv_day and not dl_done and d["dl"]:
-                m, dl_done = DLV, True
-            elif d["kit"] and rng.random() < 0.45:
-                m = KIT
-            else:
-                m = HOME
-            modes.append(m)
-        modes.reverse()
-        out.append([[i, m] for i, m in zip(picks, modes)])
+        row = [[i, HOME] for i in picks]
+        if third != HOME:
+            items = M.READY if third == KIT else M.DLV
+            o = pick_other(rng, items, month, set(other_recent[third]))
+            if o is not None:
+                row.append([o, third])
+                other_recent[third] = (other_recent[third] + [o])[-5:]
+        out.append(row)
         recent.append(picks)
         if len(recent) > keep_days:
             recent.pop(0)
@@ -272,8 +274,8 @@ def decode(days: list) -> list:
 
 
 def build_plans(now: dt.datetime) -> dict:
-    """plans[YYYY-MM][테마] = [세트0, 세트1, …]"""
-    themes = ["전체"] + [k for k, _ in M.THEMES]
+    """plans[YYYY-MM][테마] = [세트0, 세트1, …] — 전체(섞은 기본)·요리·요리 작은 테마. 조리·배달 식단은 페이지에서 짭니다."""
+    themes = ["전체", "요리"] + [k for k, _ in M.THEMES]
     plans = {}
     for y, m in months_to_show(now):
         plans[f"{y}-{m:02d}"] = {t: [encode(plan_month(y, m, t, v)) for v in range(VARIANTS)] for t in themes}
@@ -358,17 +360,16 @@ def demo_news() -> list[dict]:
 
 # ---------------------------------------------------------------- 데이터 조립
 def build_data(now: dt.datetime, news: list[dict]) -> dict:
-    dishes = []
-    for d in M.DISHES:
-        dl = None
-        if d["dl"]:
-            chains, kw = M.DELIVERY[d["dl"]]
-            dl = {"chains": chains, "kw": kw}
-        dishes.append({"n": d["name"], "t": d["tags"], "time": d["time"], "lv": d["lv"], "ing": d["ing"],
-                       "steps": d["steps"], "kit": d["kit"], "dl": dl, "s": d["season"]})
+    dishes = [{"n": d["name"], "t": d["tags"], "time": d["time"], "lv": d["lv"], "ing": d["ing"],
+               "steps": d["steps"], "kit": d["kit"], "s": d["season"]} for d in M.DISHES]
+    ready = [{"n": x["name"], "t": x["tags"], "time": x["time"], "how": x["how"], "kw": x["kw"], "s": x["season"]} for x in M.READY]
+    dlv = [{"n": x["name"], "t": x["tags"], "desc": x["desc"], "kw": x["kw"], "s": x["season"]} for x in M.DLV]
     return {
         "generated": now.strftime("%Y-%m-%d %H:%M KST"), "today": now.strftime("%Y-%m-%d"), "area": M.AREA,
-        "updated": M.UPDATED, "themes": [{"k": k, "e": e} for k, e in M.THEMES], "dishes": dishes,
+        "updated": M.UPDATED, "dishes": dishes, "ready": ready, "dlv": dlv,
+        "big": [{"k": k, "e": e, "d": t} for k, e, t in M.BIG],
+        "themes": {"요리": [{"k": k, "e": e} for k, e in M.THEMES], "조리": [{"k": k, "e": e} for k, e in M.READY_THEMES],
+                   "배달": [{"k": k, "e": e} for k, e in M.DLV_THEMES]},
         "plans": build_plans(now), "news": news,
         "ctx": build_ctx(now),
         "log": HIST.by_date(), "logsum": HIST.summary(now.date()) if HIST.days else None, "logon": LOG_STATE,
@@ -392,7 +393,14 @@ body{margin:0;background:var(--surface-0);color:var(--text-primary);line-height:
 h1{font-size:24px;margin:0 0 4px}.meta{color:var(--text-secondary);font-size:13px}.meta a{color:var(--text-secondary)}
 section{margin-top:24px}h2{font-size:19px;margin:0 0 12px}h2 .num{color:var(--accent);margin-right:6px}
 .card{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:14px}
-.themes{display:flex;flex-wrap:wrap;gap:7px}
+.bigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.big{display:flex;flex-direction:column;align-items:center;gap:1px;border:1.5px solid var(--border);background:var(--surface-0);color:var(--text-primary);
+ border-radius:14px;padding:10px 6px;cursor:pointer;font-family:inherit;text-align:center}
+.big .be{font-size:24px;line-height:1.2}.big b{font-size:15.5px}.big b small{font-weight:400;color:var(--text-muted);font-size:11.5px}
+.big .bd{font-size:11.5px;color:var(--text-secondary);line-height:1.3}
+.big.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
+@media (max-width:520px){.big .bd{display:none}.big{padding:8px 4px}}
+.themes{display:flex;flex-wrap:wrap;gap:7px;border-top:1px dashed var(--border);padding-top:12px}
 .th{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer;font-family:inherit}
 .th small{color:var(--text-muted);margin-left:3px;font-size:11.5px}
 .th:disabled{opacity:.35;cursor:default}
@@ -493,7 +501,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="regen"><button id="regen">🔄 추천 다시 받기</button><span class="vl" id="vlabel"></span><button id="vreset" hidden>처음 추천으로</button></div></header>
 __DEMO__
 <section id="s1"><h2><span class="num">①</span>테마</h2>
- <div class="card"><div class="themes" id="themes"></div></div></section>
+ <div class="card"><div class="bigs" id="bigs"></div><div class="themes" id="themes"></div></div></section>
 
 <section id="sall"><h2 class="allh"><span class="num">②</span>전체 음식 <span class="muted" id="allcnt"></span></h2>
  <div class="card allcard"><button class="alltog" id="alltog" aria-expanded="false">펼치기 ▾</button>
@@ -506,7 +514,7 @@ __DEMO__
 <section id="s2"><h2><span class="num">③</span>식단 달력</h2>
  <div class="card">
   <div class="calhead"><div class="mnav"><button id="prev" aria-label="이전 달">‹</button><b id="mtitle"></b><button id="next" aria-label="다음 달">›</button></div>
-   <div class="legend"><span>🍳 집밥(레시피)</span><span>📦 밀키트</span><span>🛵 배달</span><span>✔ 실제로 먹은 음식</span></div></div>
+   <div class="legend"><span>🍳 요리(레시피)</span><span>📦 조리(밀키트·간편식)</span><span>🛵 배달(음식 종류)</span><span>✔ 실제로 먹은 음식</span></div></div>
   <p class="cur" id="cur"></p>
   <div id="logbox"></div>
   <div id="todaybox"></div>
@@ -521,65 +529,71 @@ __DEMO__
 <section id="s3"><h2><span class="num">⑤</span>오늘의 음식 뉴스</h2>
  <div class="card"><ol class="news" id="news"></ol></div></section>
 
-<footer>메뉴를 누르면 레시피·밀키트 주문·배달 음식점을 볼 수 있습니다. 배달 프랜차이즈는 동네마다 가맹점 유무가 다르니 지도·배달앱에서 확인하세요.
+<footer>메뉴를 누르면 🍳 레시피, 📦 조리 방법·쇼핑 검색, 🛵 배달앱 검색어를 볼 수 있습니다. 배달은 음식 종류만 추천하니 가게는 배달앱에서 고르세요.
  뉴스: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
 </div>
 <dialog id="dlg"><div class="mh"><div><h3 id="dt"></h3><div class="tags" id="dtags"></div></div><button class="x" id="dx" aria-label="닫기">×</button></div><div class="mb" id="db"></div></dialog>
 <script>
 const D=__DATA__;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const EMO=['🍳','📦','🛵'],MODE=['집밥','밀키트','배달'],WD='일월화수목금토';
+const EMO=['🍳','📦','🛵'],MODE=['요리','조리','배달'],WD='일월화수목금토';
+const LIST=[D.dishes,D.ready,D.dlv],KIND={'요리':0,'조리':1,'배달':2};
+const item=(i,m)=>LIST[m][i];
 const months=Object.keys(D.plans).sort();
 const CHEAPBY={};((D.prices||{}).cheap||[]).forEach(c=>c.dishes.forEach(i=>(CHEAPBY[i]=CHEAPBY[i]||[]).push(c)));
-let sel=[],mi=0,NV=1,vsel=0;   // sel: 고른 테마들 (여러 개면 AND)
-try{NV=D.plans[months[0]]['전체'].length;vsel=Math.min(NV-1,+(localStorage.getItem('meal-variant')||0))||0;}catch(e){}
+let big='전체',sel=[],mi=0,NV=1,vsel=0;   // big: 큰 테마, sel: 고른 작은 테마들 (여러 개면 AND)
+try{NV=D.plans[months[0]]['전체'].length;vsel=Math.min(NV-1,+(localStorage.getItem('meal-variant')||0))||0;
+ const b=localStorage.getItem('meal-big');if(b&&D.big.some(x=>x.k===b))big=b;}catch(e){}
+const dkey=(ym,k)=>`${ym}-${String(k+1).padStart(2,'0')}`;
 // 지난 날짜는 기본 세트(0번), 오늘부터는 고른 세트
+function mixSets(ym,base,cur){return base.map((d,k)=>dkey(ym,k)<D.today?d:(cur[k]||d));}
 function getPlan(ym,t){const sets=(D.plans[ym]||{})[t]||[],dec=a=>(a||[]).map(d=>d.map(x=>[Math.floor(x/3),x%3]));
- const base=dec(sets[0]),cur=dec(sets[vsel]||sets[0]);
- return base.map((d,k)=>(`${ym}-${String(k+1).padStart(2,'0')}`<D.today)?d:cur[k]);}
-// ---- 테마 여러 개(AND): 페이지에서 바로 식단 짜기 (규칙은 meal_plan.py plan_month 와 같음)
+ return mixSets(ym,dec(sets[0]),dec(sets[vsel]||sets[0]));}
+// ---- 페이지에서 바로 식단 짜기: 조리·배달, 요리 작은 테마 여러 개(AND). 요리 규칙은 meal_plan.py plan_month 와 같음
 const LVW={'쉬움':1,'보통':.6,'어려움':.3};
 function seedRng(str){let h=1779033703^str.length;for(let i=0;i<str.length;i++){h=Math.imul(h^str.charCodeAt(i),3432918353);h=h<<13|h>>>19;}
  let a=(()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return (h^=h>>>16)>>>0;})();
  return ()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
-function wgt(d,mon){const w=LVW[d.lv]||1;return d.s.length?w*(d.s.includes(mon)?3:.1):w;}
-function multiPool(ts,mon){return D.dishes.map((d,i)=>i).filter(i=>ts.every(t=>inTheme(D.dishes[i],t,mon)));}
+function wgt(d,mon,kind){const w=kind===0?(LVW[d.lv]||1):1;return d.s.length?w*(d.s.includes(mon)?3:.1):w;}
+function inTheme(d,t,mon){return t==='제철'?d.s.includes(mon):d.t.includes(t);}
+function poolOf(kind,ts,mon){return LIST[kind].map((d,i)=>i).filter(i=>ts.every(t=>inTheme(LIST[kind][i],t,mon)));}
+// 조리·배달은 철 지난 것(예: 겨울 삼계탕·빙수)을 빼고 짬 — 빼면 3가지가 안 될 때만 그대로 둠
+function inSeason(kind,pool,mon){if(kind===0)return pool;const p=pool.filter(i=>{const s=LIST[kind][i].s;return !s.length||s.includes(mon);});return p.length>=3?p:pool;}
 const _mc={};
-function planMulti(ym,ts,v){const key=ym+'|'+ts.join('+')+'|'+v;if(_mc[key])return _mc[key];
- const [y,mo]=ym.split('-').map(Number),nd=new Date(y,mo,0).getDate(),pool=multiPool(ts,mo),out=[];
- const rng=seedRng(`multi|${key}|${D.dishes.length}`),per=Math.min(3,pool.length),keep=per?Math.max(0,Math.min(3,Math.floor(pool.length/per)-1)):0;
- const noDl=ts.includes('밀키트'),allDl=ts.includes('배달맛집'),recent=[];
+function planList(ym,kind,ts,v){const key=ym+'|'+kind+'|'+ts.join('+')+'|'+v;if(_mc[key])return _mc[key];
+ const [y,mo]=ym.split('-').map(Number),nd=new Date(y,mo,0).getDate(),pool=inSeason(kind,poolOf(kind,ts,mo),mo),out=[],L=LIST[kind];
+ const rng=seedRng(`list|${key}|${L.length}`),per=Math.min(3,pool.length),keep=per?Math.max(0,Math.min(3,Math.floor(pool.length/per)-1)):0,recent=[];
  const pick=(av,mult)=>{const c=pool.filter(i=>!av.has(i));if(!c.length)return null;
-  const ws=c.map(i=>wgt(D.dishes[i],mo)*(mult[i]||1)),tot=ws.reduce((a,b)=>a+b,0);let r=rng()*tot;
+  const ws=c.map(i=>wgt(L[i],mo,kind)*(mult[i]||1)),tot=ws.reduce((a,b)=>a+b,0);let r=rng()*tot;
   for(let k=0;k<c.length;k++){r-=ws[k];if(r<=0)return c[k];}return c[c.length-1];};
- for(let day=1;day<=nd;day++){const ds=`${ym}-${String(day).padStart(2,'0')}`,wd=new Date(y,mo-1,day).getDay();
-  const [ate,mult]=(D.ctx||{})[ds]||[[],{}];
-  const avoid=new Set([...recent.flat(),...ate]),dlvDay=!noDl&&(allDl||wd===5||wd===6||rng()<.15),picks=[];
+ for(let day=1;day<=nd;day++){const [ate,mult]=kind===0?((D.ctx||{})[`${ym}-${String(day).padStart(2,'0')}`]||[[],{}]):[[],{}];
+  const avoid=new Set([...recent.flat(),...ate]),picks=[];
   while(picks.length<per){let p=pick(new Set([...avoid,...picks]),mult);if(p===null)p=pick(new Set(picks),mult);if(p===null)break;picks.push(p);}
-  let dlDone=false;const modes=[];
-  for(const i of [...picks].reverse()){const d=D.dishes[i];let m=0;
-   if(allDl)m=2;else if(noDl)m=1;else if(dlvDay&&!dlDone&&d.dl){m=2;dlDone=true;}else if(d.kit&&rng()<.45)m=1;modes.push(m);}
-  modes.reverse();out.push(picks.map((i,k)=>[i,modes[k]]));recent.push(picks);if(recent.length>keep)recent.shift();}
+  out.push(picks.map(i=>[i,kind]));recent.push(picks);if(recent.length>keep)recent.shift();}
  return _mc[key]=out;}
-function planFor(ym){if(sel.length<2)return getPlan(ym,sel[0]||'전체');
- const ts=[...sel].sort(),base=planMulti(ym,ts,0),cur=planMulti(ym,ts,vsel);
- return base.map((d,k)=>(`${ym}-${String(k+1).padStart(2,'0')}`<D.today)?d:cur[k]);}
+function planFor(ym){
+ if(big==='전체')return getPlan(ym,'전체');
+ const kind=KIND[big];
+ if(kind===0&&sel.length<2)return getPlan(ym,sel[0]||'요리');
+ const ts=[...sel].sort();return mixSets(ym,planList(ym,kind,ts,0),planList(ym,kind,ts,vsel));}
 function renderV(){document.getElementById('vlabel').textContent=vsel?`추천 세트 ${vsel+1}/${NV} · 오늘부터 적용`:`기본 추천 (세트 1/${NV})`;
  document.getElementById('vreset').hidden=!vsel;}
 const q=s=>encodeURIComponent(s);
-function inTheme(d,t,mon){if(t==='전체')return true;if(t==='제철')return d.s.includes(mon);if(t==='밀키트')return d.kit;if(t==='배달맛집')return !!d.dl;return d.t.includes(t);}
-// ---- 전체 음식 목록 (접힘)
+const LV={'쉬움':[0,'쉬움'],'보통':[1,'중간'],'어려움':[2,'어려움']};
+const lvTag=d=>{const [c,t]=LV[d.lv]||LV['쉬움'];return `<span class="lv lv${c}">${t}</span>`;};
+// ---- 전체 음식 목록 (접힘) — 고른 큰 테마의 목록
+function curKinds(){return big==='전체'?[0,1,2]:[KIND[big]];}
 function renderAll(){const mon=+months[mi].slice(5),only=document.getElementById('allsel').checked&&sel.length,how=document.getElementById('allsort').value;
- const LVO={'쉬움':0,'보통':1,'어려움':2};
- let list=D.dishes.map((d,i)=>i).filter(i=>!only||sel.every(t=>inTheme(D.dishes[i],t,mon)));
- list.sort((a,b)=>{const x=D.dishes[a],y=D.dishes[b];
-  return how==='lv'?(LVO[x.lv]-LVO[y.lv])||(x.time-y.time):how==='time'?(x.time-y.time):x.n.localeCompare(y.n,'ko');});
- document.getElementById('allcnt').textContent=only?`${list.length} / ${D.dishes.length}가지`:`${D.dishes.length}가지`;
+ const LVO={'쉬움':0,'보통':1,'어려움':2},lvo=([i,m])=>m===0?LVO[item(i,m).lv]:m===1?0:9,tm=([i,m])=>m===2?999:item(i,m).time;
+ const kinds=curKinds(),total=kinds.reduce((a,k)=>a+LIST[k].length,0);
+ let list=kinds.flatMap(k=>LIST[k].map((d,i)=>[i,k])).filter(([i,k])=>!only||sel.every(t=>inTheme(item(i,k),t,mon)));
+ list.sort((a,b)=>how==='lv'?(lvo(a)-lvo(b))||(tm(a)-tm(b)):how==='time'?(tm(a)-tm(b)):item(...a).n.localeCompare(item(...b).n,'ko'));
+ document.getElementById('allcnt').textContent=only?`${list.length} / ${total}가지`:`${total}가지`;
  if(document.getElementById('allbody').hidden)return;
- document.getElementById('alllist').innerHTML=list.map(i=>{const d=D.dishes[i];
-  const how=['🍳',d.kit?'📦':'',d.dl?'🛵':''].join('');
+ document.getElementById('alllist').innerHTML=list.map(([i,m])=>{const d=item(i,m);
+  const how=m===0?'🍳'+(d.kit?'📦':''):EMO[m];
   const ss=d.s.length?'제철 '+d.s.join('·')+'월':'사계절';
-  return `<button class="row" data-i="${i}"><span class="rn">${esc(d.n)}</span>${lvTag(d)}<span class="rt">${d.time}분</span><span class="rm">${how}</span><span class="rs">${ss}</span><span class="rg">${d.t.map(t=>'#'+esc(t)).join(' ')}</span></button>`;}).join('')||'<div class="empty">고른 테마에 맞는 메뉴가 없습니다</div>';
+  return `<button class="row" data-i="${i}" data-m="${m}"><span class="rn">${esc(d.n)}</span>${m===0?lvTag(d):'<span class="rt">-</span>'}<span class="rt">${m===2?'-':d.time+'분'}</span><span class="rm">${how}</span><span class="rs">${ss}</span><span class="rg">${d.t.map(t=>'#'+esc(t)).join(' ')}</span></button>`;}).join('')||'<div class="empty">고른 테마에 맞는 메뉴가 없습니다</div>';
  fitAll(list.length);}
 // 목록은 10줄 높이까지만 보이고 나머지는 안에서 스크롤
 function fitAll(n){const el=document.getElementById('alllist'),r=el.querySelector('.row');
@@ -587,24 +601,30 @@ function fitAll(n){const el=document.getElementById('alllist'),r=el.querySelecto
  document.getElementById('allmore').textContent=n>10?`10개씩 보입니다 · 목록 안에서 스크롤하면 나머지 ${n-10}개`:'';}
 window.addEventListener('resize',()=>{if(!document.getElementById('allbody').hidden)fitAll(document.querySelectorAll('#alllist .row').length);});
 function renderThemes(){const mon=+months[mi].slice(5);
- const all=[{k:'전체',e:'🍽️'}].concat(D.themes);
- document.getElementById('themes').innerHTML=all.map(t=>{
-  const on=t.k==='전체'?!sel.length:sel.includes(t.k);
-  const ts=t.k==='전체'?[]:(on?sel:[...sel,t.k]);       // 숫자 = 이 테마까지 고르면 남는 메뉴 수
-  const n=D.dishes.filter(d=>ts.every(x=>inTheme(d,x,mon))).length;
-  return `<button class="th${on?' on':''}" data-t="${esc(t.k)}"${!on&&!n?' disabled':''}>${t.e} ${t.k==='전체'?'전체':'#'+esc(t.k)}<small>${n}</small></button>`}).join('');}
-const LV={'쉬움':[0,'쉬움'],'보통':[1,'중간'],'어려움':[2,'어려움']};
-const lvTag=d=>{const [c,t]=LV[d.lv]||LV['쉬움'];return `<span class="lv lv${c}">${t}</span>`;};
-// 요리하는 메뉴(집밥·밀키트)만 오른쪽에 난이도, 배달은 표시 안 함
-function dishBtn(day,k,[i,m]){const d=D.dishes[i];return `<button class="dish m${m}" data-i="${i}" data-m="${m}" title="${MODE[m]}"><span class="m">${EMO[m]}</span><span class="nm">${esc(d.n)}</span>${m===2?'':(m===1?'<span class="lv lv0">쉬움</span>':lvTag(d))}</button>`;}
+ document.getElementById('bigs').innerHTML=D.big.map(b=>{const n=b.k==='전체'?'':` <small>${LIST[KIND[b.k]].length}</small>`;
+  return `<button class="big${b.k===big?' on':''}" data-b="${esc(b.k)}"><span class="be">${b.e}</span><b>${esc(b.k)}${n}</b><span class="bd">${esc(b.d)}</span></button>`;}).join('');
+ const el=document.getElementById('themes');
+ if(big==='전체'){el.innerHTML='<p class="muted" style="margin:2px 0 0">요리·조리·배달 중 하나를 누르면 그 아래에 작은 테마가 나옵니다.</p>';return;}
+ const kind=KIND[big],all=[{k:'',e:EMO[kind]}].concat(D.themes[big]);
+ el.innerHTML=all.map(t=>{
+  const on=t.k===''?!sel.length:sel.includes(t.k);
+  const ts=t.k===''?[]:(on?sel:[...sel,t.k]);       // 숫자 = 이 테마까지 고르면 남는 메뉴 수
+  const n=poolOf(kind,ts,mon).length;
+  return `<button class="th${on?' on':''}" data-t="${esc(t.k)}"${!on&&!n?' disabled':''}>${t.e} ${t.k===''?big+' 모두':'#'+esc(t.k)}<small>${n}</small></button>`}).join('');}
+// 요리만 오른쪽에 난이도
+function dishBtn(day,k,[i,m]){const d=item(i,m);return `<button class="dish m${m}" data-i="${i}" data-m="${m}" title="${MODE[m]}"><span class="m">${EMO[m]}</span><span class="nm">${esc(d.n)}</span>${m===0?lvTag(d):''}</button>`;}
+function curText(cnt){const tags=sel.map(t=>'#'+esc(t)).join(' + '),unit={'요리':'메뉴','조리':'종류','배달':'음식 종류'}[big];
+ if(big==='전체')return '하루 3가지: 🍳 국·찌개 + 고기·생선 메인 + 별미 · 셋째 칸은 금·토와 가끔 🛵 배달, 평일 가끔 📦 조리 · 큰 테마를 누르면 그 종류만 추천';
+ if(!sel.length)return big==='요리'?'🍳 요리만: 국·찌개 + 고기·생선 메인 + 별미 (레시피를 볼 수 있어요) · 아래 작은 테마로 좁히기'
+  :big==='조리'?`📦 조리 ${cnt}가지 중 하루 3가지 — 밀키트·냉동·즉석식품처럼 데우거나 간단히 끓이는 음식 · 상품 이름은 쇼핑몰에서 검색`
+  :`🛵 배달 ${cnt}가지 음식 종류 중 하루 3가지 — 가게는 배달앱에서 그 음식을 검색해 고르세요`;
+ return (sel.length===1?`<b>${tags}</b> ${unit} ${cnt}가지로 짠 식단 · 다른 테마를 더 누르면 둘 다 해당하는 것만 · 다시 누르면 해제`
+  :`<b>${tags}</b> 모두 해당하는 ${unit} ${cnt}가지로 짠 식단 · 누른 테마를 다시 누르면 해제`)+(cnt<3?' · 수가 적어 매일 같은 것이 나옵니다':cnt<7?' · 수가 적어 자주 반복됩니다':'');}
 function renderCal(){const ym=months[mi],[y,mo]=ym.split('-').map(Number);
  document.getElementById('mtitle').textContent=`${y}년 ${mo}월`;
  document.getElementById('prev').disabled=mi===0;document.getElementById('next').disabled=mi===months.length-1;
  const plan=planFor(ym);
- const tags=sel.map(t=>'#'+esc(t)).join(' + '),cnt=multiPool(sel,mo).length;
- document.getElementById('cur').innerHTML=!sel.length?'하루 3가지: 국·찌개 + 고기·생선 메인 + 별미 · 금·토와 가끔은 배달 메뉴 포함 · 테마를 여러 개 누르면 모두 해당하는 메뉴만 추천'
-  :sel.length===1?`<b>${tags}</b> 테마로 짠 식단 (${cnt}가지) · 다른 테마를 더 누르면 둘 다 해당하는 메뉴만 · 다시 누르면 해제`
-  :`<b>${tags}</b> 모두 해당하는 메뉴 ${cnt}가지로 짠 식단${cnt<3?' · 메뉴가 적어 매일 같은 메뉴가 나옵니다':cnt<7?' · 메뉴가 적어 자주 반복됩니다':''} · 누른 테마를 다시 누르면 해제, ‘전체’는 모두 해제`;
+ document.getElementById('cur').innerHTML=curText(big==='전체'?0:poolOf(KIND[big],sel,mo).length);
  const first=new Date(y,mo-1,1).getDay(),nd=new Date(y,mo,0).getDate();
  let h=[...WD].map((w,i)=>`<div class="wd${i===0?' sun':i===6?' sat':''}">${w}</div>`).join('');
  for(let i=0;i<first;i++)h+='<div class="day blank"></div>';
@@ -629,39 +649,41 @@ function renderLog(){const el=document.getElementById('logbox'),S=D.logsum;
  if(S.total)p.push(`기록 ${S.total}개 중 추천 메뉴와 연결된 것 ${S.matched}개`);
  el.innerHTML='<div class="logbox">'+p.join('<br>')+'</div>';}
 function linkBtns(list){return '<div class="btns">'+list.map(([t,u])=>`<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`).join('')+'</div>';}
+const shopBtns=kw=>linkBtns([['쿠팡에서 찾기','https://www.coupang.com/np/search?q='+q(kw)],['컬리에서 찾기','https://www.kurly.com/search?sword='+q(kw)],['네이버쇼핑 비교','https://search.shopping.naver.com/search/all?query='+q(kw)]]);
 function blkHome(d,main){return `<div class="blk${main?' main':''}"><h4>🍳 레시피 <span class="muted">${d.time}분 · 난이도 ${(LV[d.lv]||LV['쉬움'])[1]}</span></h4>
  <div class="ing"><b>재료</b> ${esc(d.ing)}</div><ol>${d.steps.map(s=>`<li>${esc(s)}</li>`).join('')}</ol></div>`;}
-function blkKit(d,main){const kw=d.n+' 밀키트';return `<div class="blk${main?' main':''}"><h4>📦 밀키트 주문 방법</h4>
- ${linkBtns([['쿠팡에서 찾기','https://www.coupang.com/np/search?q='+q(kw)],['컬리에서 찾기','https://www.kurly.com/search?sword='+q(kw)],['네이버쇼핑 비교','https://search.shopping.naver.com/search/all?query='+q(kw)]])}
- <ol><li>위 버튼으로 ‘${esc(kw)}’ 검색 결과를 열어 인원·후기를 비교해 고릅니다 (프레시지·마이셰프·쿡킷·피코크 등).</li>
- <li>새벽배송: 보통 밤 11시~자정 전에 주문하면 다음 날 아침에 도착합니다 (쿠팡 로켓프레시·컬리 샛별배송, 지역마다 다름).</li>
- <li>급할 땐 이마트몰·홈플러스 당일배송이나 동네 마트 밀키트 코너를 이용하세요.</li>
+function blkKit(d){const kw=d.n+' 밀키트';return `<div class="blk"><h4>📦 밀키트로 사기</h4>${shopBtns(kw)}
+ <ol><li>위 버튼으로 ‘${esc(kw)}’ 검색 결과를 열어 인원·후기를 비교해 고릅니다.</li>
+ <li>새벽배송: 보통 밤 11시~자정 전에 주문하면 다음 날 아침에 도착합니다 (지역마다 다름).</li>
  <li>조리는 포장 뒷면 안내대로 하면 대부분 15~25분이면 됩니다.</li></ol></div>`;}
-function blkDlv(d,main){const x=d.dl,map=s=>'https://map.naver.com/p/search/'+q(D.area+' '+s);
- return `<div class="blk${main?' main':''}"><h4>🛵 배달 가능한 주요 음식점</h4>
- ${x.chains.length?`<div class="ing">대표 프랜차이즈 — 눌러서 ${esc(D.area)} 근처 매장 찾기</div>`+linkBtns(x.chains.map(c=>[c,map(c)])):''}
- <div class="ing">동네 가게까지 보기</div>${linkBtns([[`${D.area} ${x.kw} 맛집 (네이버 지도)`,map(x.kw)]])}
- <ol><li>배달의민족·쿠팡이츠·요기요 앱에서 ‘${esc(x.kw)}’를 검색하면 지금 배달되는 가게와 예상 시간이 나옵니다.</li>
- <li>프랜차이즈는 가맹점마다 배달 지역이 달라 앱에서 주소를 먼저 확인하세요.</li></ol></div>`;}
-function openDish(i,m){const d=D.dishes[i];
- document.getElementById('dt').textContent=d.n;
- document.getElementById('dtags').innerHTML=d.t.map(t=>`<span>#${esc(t)}</span>`).join('')+(d.kit?'<span>#밀키트</span>':'')+(d.dl?'<span>#배달가능</span>':'')+
-  ((CHEAPBY[i]||[]).length?`<span class="cheapt">💰 싼 재료 ${CHEAPBY[i].map(c=>esc(c.item)+' '+c.base+'%').join(', ')}</span>`:'');
- const blocks={0:()=>blkHome(d,m===0),1:()=>d.kit?blkKit(d,m===1):'',2:()=>d.dl?blkDlv(d,m===2):''};
- const order=[m,...[0,1,2].filter(x=>x!==m)];
- const parts=order.map(x=>blocks[x]()).filter(Boolean);
- document.getElementById('db').innerHTML=parts[0]+(parts.length>1?'<p class="other">다른 방법</p>'+parts.slice(1).join(''):'');
+function blkReady(d){return `<div class="blk main"><h4>📦 이렇게 조리 <span class="muted">${d.time?'약 '+d.time+'분':'바로'}</span></h4>
+ <div class="ing">${esc(d.how)}</div>${d.kw?`<div class="ing" style="margin-top:8px">‘${esc(d.kw)}’ 상품 찾아보기</div>${shopBtns(d.kw)}`:''}
+ <ol><li>상품마다 양·조리법이 조금씩 다르니 포장 뒷면 안내를 먼저 보세요.</li>
+ ${d.t.includes('밀키트')?'<li>새벽배송: 밤 11시~자정 전에 주문하면 다음 날 아침 도착 (지역마다 다름).</li>':''}
+ ${d.t.includes('반찬·델리')?'<li>마트·반찬가게·편의점에서 사 와서 바로 또는 데워 먹는 메뉴입니다.</li>':''}</ol></div>`;}
+function blkDlv(d){return `<div class="blk main"><h4>🛵 배달로 먹기</h4><div class="ing">${esc(d.desc)}</div>
+ <ol><li>배달의민족·쿠팡이츠·요기요 앱에서 ‘${esc(d.kw)}’ 검색 → 지금 배달되는 가게와 예상 시간을 볼 수 있어요.</li>
+ <li>가게마다 배달 지역·최소 주문 금액이 다르니 앱에서 주소를 먼저 확인하세요.</li></ol></div>`;}
+function openDish(i,m){const d=item(i,m);
+ document.getElementById('dt').textContent=(m?EMO[m]+' ':'')+d.n;
+ document.getElementById('dtags').innerHTML=`<span>${EMO[m]} ${MODE[m]}</span>`+d.t.map(t=>`<span>#${esc(t)}</span>`).join('')+
+  (m===0&&d.kit?'<span>#밀키트로도</span>':'')+(d.s.length?`<span>제철 ${d.s.join('·')}월</span>`:'')+
+  (m===0&&(CHEAPBY[i]||[]).length?`<span class="cheapt">💰 싼 재료 ${CHEAPBY[i].map(c=>esc(c.item)+' '+c.base+'%').join(', ')}</span>`:'');
+ document.getElementById('db').innerHTML=m===1?blkReady(d):m===2?blkDlv(d):blkHome(d,true)+(d.kit?'<p class="other">다른 방법</p>'+blkKit(d):'');
  const dlg=document.getElementById('dlg');dlg.showModal?dlg.showModal():dlg.setAttribute('open','');document.getElementById('db').scrollTop=0;}
-document.addEventListener('click',e=>{const t=e.target.closest('.th');if(t){const k=t.dataset.t;
-  sel=k==='전체'?[]:(sel.includes(k)?sel.filter(x=>x!==k):[...sel,k]);renderThemes();renderCal();renderAll();return;}
+function rerender(){renderThemes();renderCal();renderAll();}
+document.addEventListener('click',e=>{
+ const g=e.target.closest('.big');if(g){big=g.dataset.b;sel=[];try{localStorage.setItem('meal-big',big);}catch(x){}rerender();return;}
+ const t=e.target.closest('.th');if(t){const k=t.dataset.t;
+  sel=k===''?[]:(sel.includes(k)?sel.filter(x=>x!==k):[...sel,k]);rerender();return;}
  const b=e.target.closest('.dish');if(b){openDish(+b.dataset.i,+b.dataset.m);return;}
- const r=e.target.closest('.row');if(r){openDish(+r.dataset.i,0);return;}});
+ const r=e.target.closest('.row');if(r){openDish(+r.dataset.i,+r.dataset.m);return;}});
 ['allsel:change','allsort:change'].forEach(x=>{const [id,ev]=x.split(':');document.getElementById(id).addEventListener(ev,renderAll);});
 const dlg=document.getElementById('dlg');
 document.getElementById('dx').onclick=()=>dlg.close?dlg.close():dlg.removeAttribute('open');
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
-document.getElementById('prev').onclick=()=>{if(mi>0){mi--;renderThemes();renderCal();renderAll();}};
-document.getElementById('next').onclick=()=>{if(mi<months.length-1){mi++;renderThemes();renderCal();renderAll();}};
+document.getElementById('prev').onclick=()=>{if(mi>0){mi--;rerender();}};
+document.getElementById('next').onclick=()=>{if(mi<months.length-1){mi++;rerender();}};
 const FAILS=D.fails||[];
 document.getElementById('news').innerHTML=D.news.length?D.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>${n.source?` <span class="muted">${tierB(n)}${esc(n.source)}</span>`:''}</li>`).join('')
  :`<li class="muted">${FAILS.includes('오늘의 음식 뉴스')?'<b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.':'오늘 기사가 없습니다.'}</li>`;
@@ -730,10 +752,11 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
     plt.rcParams.update({"axes.unicode_minus": False})
     TEXT, SUB, MUTED, ACC = "#1b1a17", "#56534c", "#8a867c", "#d9622b"
     MC = ["#2f8f5b", "#2a78d6", "#c2410c"]
-    MK = ["", "[키트] ", "[배달] "]
+    MK = ["", "[조리] ", "[배달] "]
     ym = now.strftime("%Y-%m")
     plan = decode(d["plans"][ym]["전체"][0])
     dishes = d["dishes"]
+    lists = [d["dishes"], d["ready"], d["dlv"]]
 
     def wrap(t, w):
         out, cur, n = [], "", 0
@@ -748,7 +771,7 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
         # 1쪽: 달력 (가로)
         fig = plt.figure(figsize=(11.69, 8.27))
         fig.text(0.04, 0.955, f"이번달 식단 추천 · {now.year}년 {now.month}월", fontsize=17, fontweight="bold", color=TEXT, va="top")
-        fig.text(0.04, 0.918, f"생성 {d['generated']} · 하루 3가지(국·찌개 + 메인 + 별미) · 표시 없음=집밥  [키트]=밀키트  [배달]=배달  먹음=식사 기록"
+        fig.text(0.04, 0.918, f"생성 {d['generated']} · 하루 3가지(국·찌개 + 메인 + 별미) · 표시 없음=요리  [조리]=밀키트·간편식  [배달]=배달 음식 종류  먹음=식사 기록"
                  " · 레시피·주문 링크는 웹페이지에서", fontsize=8, color=SUB, va="top")
         if d.get("fails"):
             fig.text(0.96, 0.955, "※ 데이터 없음: " + ", ".join(d["fails"]), fontsize=8, color="#a15c00", ha="right", va="top")
@@ -778,7 +801,7 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
                     fig.text(cx + 0.008, yy, part, fontsize=6.6, va="top", color=SUB, fontweight="bold")
                     yy -= 0.0165
             for i, m in ([] if ate and day < now.day else (plan[day - 1] if day - 1 < len(plan) else [])):
-                for k, part in enumerate(wrap(MK[m] + dishes[i]["n"], 22)[:2]):
+                for k, part in enumerate(wrap(MK[m] + lists[m][i]["n"], 22)[:2]):
                     fig.text(cx + 0.008, yy, ("· " if k == 0 else "  ") + part, fontsize=6.8, va="top", color=MC[m] if m else TEXT)
                     yy -= 0.0165
         pdf.savefig(fig); plt.close(fig)
@@ -797,13 +820,18 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
         t(f"오늘의 추천 · {d['today']} ({WEEKDAY[now.weekday()]})", 15, bold=True, lh=0.03)
         today_items = plan[now.day - 1] if now.day - 1 < len(plan) else []
         for i, m in today_items:
-            dd = dishes[i]
-            t(f"■ {dd['n']}  —  {['집밥', '밀키트', '배달'][m]} · {dd['time']}분 · 난이도 {({'보통': '중간'}).get(dd['lv'], dd['lv'])}", 10.5, ACC, bold=True, lh=0.02)
-            if m == 2 and dd["dl"]:
-                ch = ", ".join(dd["dl"]["chains"]) or "동네 가게"
-                t(f"배달: {ch} · 배달앱에서 '{dd['dl']['kw']}' 검색 (아래는 집에서 만들 때 레시피)", 8, SUB, ind=0.01)
-            elif m == 1:
-                t(f"밀키트: 쿠팡·컬리·네이버쇼핑에서 '{dd['n']} 밀키트' 검색, 밤 11시~자정 전 주문 시 다음 날 아침 도착 (아래는 직접 만들 때)", 8, SUB, ind=0.01)
+            dd = lists[m][i]
+            if m == 2:
+                t(f"■ {dd['n']}  —  배달", 10.5, ACC, bold=True, lh=0.02)
+                t(f"{dd['desc']} · 배달앱(배달의민족·쿠팡이츠·요기요)에서 '{dd['kw']}' 검색", 8.3, SUB, ind=0.01)
+                y[0] -= 0.012
+                continue
+            if m == 1:
+                t(f"■ {dd['n']}  —  조리 · 약 {dd['time']}분", 10.5, ACC, bold=True, lh=0.02)
+                t(dd["how"] + (f" · 쿠팡·컬리·네이버쇼핑에서 '{dd['kw']}' 검색" if dd["kw"] else ""), 8.3, SUB, ind=0.01)
+                y[0] -= 0.012
+                continue
+            t(f"■ {dd['n']}  —  요리 · {dd['time']}분 · 난이도 {({'보통': '중간'}).get(dd['lv'], dd['lv'])}", 10.5, ACC, bold=True, lh=0.02)
             t("재료  " + dd["ing"], 8, SUB, ind=0.01, lh=0.0145, w=104)
             for k, s in enumerate(dd["steps"], 1):
                 t(f"{k}. {s}", 8.3, ind=0.01, lh=0.0148, w=102)

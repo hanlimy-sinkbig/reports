@@ -582,7 +582,7 @@ details summary{cursor:pointer;color:var(--text-secondary);font-size:13.5px;marg
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}footer a{color:var(--text-muted)}
 td.gbc{min-width:92px}.gbb{display:inline-block;width:52px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--text-muted) 18%,transparent);vertical-align:middle;margin-right:6px;overflow:hidden;direction:rtl}
 .gbb i{display:block;height:100%;background:var(--s2);opacity:.75;border-radius:4px}
-.bump{overflow-x:auto}.bump svg{display:block;width:100%;min-width:520px;height:auto}
+.bump{overflow-x:auto}.bump svg{display:block;width:100%;min-width:420px;height:auto}
 .mv td{white-space:normal;vertical-align:top}.mv td.d{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .mv .ty{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--hl);color:var(--accent);white-space:nowrap}
 .mv .ty.tr{color:var(--s2);background:color-mix(in srgb,var(--s2) 14%,transparent)}
@@ -600,9 +600,9 @@ __DEMO__
  <div class="grid g2">
   <div class="card tbl"><h3>순위 <span class="muted" id="kbo-date"></span></h3><table id="kbo-tbl"></table>
    <details><summary>구단 정보 (연고지·홈구장)</summary><table id="kbo-info"></table></details></div>
-  <div class="grid"><div class="card" id="n-kbo"></div><div class="card" id="n-kbo_move"></div></div>
+  <div class="card"><h3>순위 변화 <span class="muted" id="bump-note"></span></h3><div class="bump" id="bump"></div></div>
  </div>
- <div class="card" style="margin-top:14px"><h3>순위 변화 <span class="muted" id="bump-note"></span></h3><div class="bump" id="bump"></div></div>
+ <div class="grid g2" style="margin-top:14px"><div class="card" id="n-kbo"></div><div class="card" id="n-kbo_move"></div></div>
  <div class="card tbl" style="margin-top:14px"><h3>스토브리그 계약 현황 <span class="muted" id="deal-note"></span></h3><table class="mv" id="deals"></table>
   <p class="note">공식 계약 자료가 없어 기사 제목에서 '○년 총액 ○억' 같은 계약 내용이 있는 기사만 모았습니다. 같은 팀·같은 금액은 한 번만 표시합니다. 정확한 조건은 원문을 확인하세요.</p></div>
 </section>
@@ -661,13 +661,13 @@ document.getElementById('kbo-info').innerHTML='<tr><th class="l">구단</th><th 
 (function(){
  const H=(D.ranks||{}).kbo||[], el=document.getElementById('bump');
  if(H.length<3){el.innerHTML='<p class="muted">정규시즌이 시작되면 매일 순위를 쌓아 선으로 그립니다(경기 수가 바뀐 날만 기록). 지금은 기록 '+H.length+'일치.</p>';return;}
- const teams=H.at(-1).rows.map(r=>r[0]), n=teams.length, W=900, Hh=40+n*26, L=16, R=120, T=16;
+ const teams=H.at(-1).rows.map(r=>r[0]), n=teams.length, W=600, Hh=40+n*36, L=16, R=96, T=16;   // 순위표 옆 반쪽 칸에 맞춘 비율
  const X=i=>L+i*(W-L-R)/Math.max(1,H.length-1), Y=k=>T+(k-1)*((Hh-T-24)/Math.max(1,n-1));
  const pal=['#2a78d6','#eb6834','#1baf7a','#eda100','#e87ba4','#6250d6','#4fb6c9','#a0522d','#8a8a85','#c43d3d'];
  let g='';
  for(let k=1;k<=n;k++)g+=`<text x="${L-6}" y="${Y(k)+4}" text-anchor="end" font-size="10" fill="currentColor" opacity=".5">${k}</text>`;
  const step=Math.ceil(H.length/8);
- H.forEach((h,i)=>{if(i%step===0||i===H.length-1)g+=`<text x="${X(i)}" y="${Hh-4}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">${h.date.slice(5).replace('-','/')}</text>`;});
+ H.forEach((h,i)=>{if((i%step===0&&H.length-1-i>=step/2)||i===H.length-1)g+=`<text x="${X(i)}" y="${Hh-4}" text-anchor="middle" font-size="10" fill="currentColor" opacity=".55">${h.date.slice(5).replace('-','/')}</text>`;});
  teams.forEach((tm,ti)=>{const pts=H.map((h,i)=>{const r=h.rows.find(x=>x[0]===tm);return r?[X(i),Y(r[1])]:null}).filter(Boolean);
   const c=pal[ti%pal.length], last=pts.at(-1);
   g+=`<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round" opacity=".9"/>`+

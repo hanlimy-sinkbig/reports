@@ -50,7 +50,7 @@ BASEBALL_FEEDS = [
     ("연합뉴스 스포츠", "https://www.yna.co.kr/rss/sports.xml", None),
     ("MLB.com", "https://www.mlb.com/feeds/news/rss.xml", "mlb"),
     ("MLB Trade Rumors", "https://www.mlbtraderumors.com/feed", "mlb"),
-    ("ESPN MLB", "https://www.espn.com/espn/rss/mlb/news", "mlb"),
+    ("ESPN·CBS Sports", F.gnews("(site:espn.com OR site:cbssports.com) MLB", "en", 2), "mlb"),   # ESPN RSS 가 빈 응답이라 구글 뉴스로
     ("닛칸·스포니치·스포츠호치", F.gnews("(site:nikkansports.com OR site:sponichi.co.jp OR site:hochi.news) プロ野球", "ja", 1), "npb_ja"),
 ]
 KOREAN_MLB_EN = F.query_regex('"Jung Hoo Lee" OR "Jung-hoo Lee" OR "Hyeseong Kim" OR "Hye-seong Kim" OR "Ha-Seong Kim" OR "Ha-seong Kim" OR Korean OR KBO')
@@ -71,7 +71,8 @@ def news_with_feeds(news: dict) -> dict:
                         add.setdefault(k, []).append(x)
                         break
     log("야구 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
-    return {k: F.merge(news.get(k, []), add.get(k, []), limit=12) for k in set(news) | set(add)}
+    # 최신순으로 합친 뒤 매체마다 1건씩 돌아가며 뽑음(매체당 최대 3건) — 한 매체가 칸을 다 채우지 않게
+    return {k: F.diverse(F.merge(news.get(k, []), add.get(k, [])), 12, per=3) for k in set(news) | set(add)}
 
 try:
     import requests
@@ -450,7 +451,7 @@ def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int 
             pub = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST)
         except Exception:
             pub = None
-        out.append({"title": title, "link": it.findtext("link") or "", "source": src, "tier": tier or "other",
+        out.append({"title": title, "link": it.findtext("link") or "", "source": src, "src_url": src_url, "tier": tier or "other",
                     "date": pub.strftime("%m/%d %H:%M") if pub else "", "ts": pub.isoformat() if pub else ""})
     out.sort(key=lambda n: n["ts"], reverse=True)
     out = out[:limit]

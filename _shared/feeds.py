@@ -179,3 +179,20 @@ def merge(*lists: list[dict], limit: int | None = None) -> list[dict]:
                 out.append(x)
     out.sort(key=lambda x: x.get("ts") or "", reverse=True)
     return out[:limit] if limit else out
+
+
+def diverse(items: list[dict], limit: int, per: int | None = None) -> list[dict]:
+    """매체가 고루 나오게 고르기. 들어온 순서(최신순·관련도순)를 지키면서 매체마다 1건씩 돌아가며 뽑고,
+    한 바퀴 돌고도 자리가 남으면 2건째를 뽑는다. per: 매체당 최대 건수(없으면 제한 없음).
+    같은 매체는 outlets.outlet() 로 가림 — 직접 받은 피드와 구글 뉴스에서 온 같은 언론사를 하나로 셈."""
+    groups: dict[str, list[dict]] = {}
+    for x in items or []:
+        groups.setdefault(O.outlet(x.get("source", ""), x.get("src_url") or x.get("link", "")), []).append(x)
+    out, r = [], 0
+    while len(out) < limit and (per is None or r < per):
+        row = [g[r] for g in groups.values() if len(g) > r]
+        if not row:
+            break
+        out += row
+        r += 1
+    return out[:limit]

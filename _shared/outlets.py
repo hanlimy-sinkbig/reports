@@ -124,12 +124,17 @@ def _n(name: str) -> str:
 
 _BY_DOMAIN: dict[str, str] = {}
 _BY_NAME: dict[str, str] = {}
+_ID_DOMAIN: dict[str, str] = {}     # 도메인 → 매체 고유 이름(그 줄의 첫 도메인). 같은 회사의 다른 이름·주소를 한 매체로 셈
+_ID_NAME: dict[str, str] = {}
 for _t, _rows in OUTLETS.items():
     for _ds, _ns in _rows:
+        _id = _ds.split()[0]
         for _d in _ds.split():
             _BY_DOMAIN[_d] = _t
+            _ID_DOMAIN[_d] = _id
         for _x in _ns.split("|"):
             _BY_NAME.setdefault(_n(_x), _t)
+            _ID_NAME.setdefault(_n(_x), _id)
 
 
 def host(url: str) -> str:
@@ -150,6 +155,19 @@ def tier(name: str = "", url: str = "") -> str | None:
             if t:
                 return t
     return _BY_NAME.get(_n(name))
+
+
+def outlet(name: str = "", url: str = "") -> str:
+    """같은 매체인지 가리는 이름. '한국경제 증권'(직접 피드)과 '한국경제'(구글 뉴스)는 둘 다 hankyung.com."""
+    h = host(url or "")
+    if h and not h.endswith("news.google.com"):
+        parts = h.split(".")
+        for i in range(len(parts) - 1):
+            d = _ID_DOMAIN.get(".".join(parts[i:]))
+            if d:
+                return d
+    k = _n(name)
+    return _ID_NAME.get(k) or k or h
 
 
 # ---------------------------------------------------------------- 거르기 + 통계

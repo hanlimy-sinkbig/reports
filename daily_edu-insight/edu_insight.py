@@ -44,7 +44,7 @@ EDU_FEEDS = [
     ("종합일간지 5곳(조선·중앙·동아·한겨레·경향)", F.gnews(O.site_q(O.DAILIES) + _EDU_Q, "ko", 7)),
     ("베리타스알파", "https://www.veritas-a.com/rss/allArticle.xml"),
     ("에듀진", "https://www.edujin.co.kr/rss/allArticle.xml"),
-    ("대학저널", "https://www.dhnews.co.kr/rss/allArticle.xml"),
+    ("대학저널", F.gnews("site:dhnews.co.kr (입시 OR 대입 OR 전형 OR 의대 OR 수능)", "ko", 7)),      # RSS 주소가 없어져(404) 구글 뉴스로
     ("에듀프레스", "https://www.edupress.kr/rss/allArticle.xml"),
     ("교육플러스", "https://www.newsedu.co.kr/rss/allArticle.xml"),
     ("한국대학신문", "https://news.unn.net/rss/allArticle.xml"),
@@ -61,7 +61,8 @@ def news_with_feeds(news: dict) -> dict:
     out = {}
     for lab, q in E.NEWS_QUERIES:
         rx = F.query_regex(q)
-        out[lab] = F.merge(news.get(lab, []), [x for x in pool if rx.search(x["title"])], limit=10)
+        # 최신순으로 합친 뒤 매체마다 1건씩 돌아가며 뽑음(매체당 최대 3건) — 한 매체가 칸을 다 채우지 않게
+        out[lab] = F.diverse(F.merge(news.get(lab, []), [x for x in pool if rx.search(x["title"])]), 10, per=3)
     log("교육 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
     return out
 
@@ -112,7 +113,7 @@ def fetch_news(label: str, q: str, limit: int = 8) -> list[dict]:
             ps = pub.strftime("%m/%d")
         except Exception:
             pub, ps = None, ""
-        out.append({"title": title, "link": it.findtext("link") or "", "source": src, "date": ps,
+        out.append({"title": title, "link": it.findtext("link") or "", "source": src, "src_url": src_url, "date": ps,
                     "ts": pub.isoformat() if pub else "", "tier": tier})
         if len(out) >= limit:
             break

@@ -72,9 +72,9 @@ MARKET_FEEDS = [
     ("방송 5사(KBS·MBC·SBS·JTBC·YTN)", F.gnews(O.site_q(O.BROADCAST) + " 증시 OR 코스피 OR 금리 OR 환율", "ko", 1), "KR"),
     ("종합일간지 5곳(조선·중앙·동아·한겨레·경향)", F.gnews(O.site_q(O.DAILIES) + " 증시 OR 코스피 OR 금리 OR 환율", "ko", 1), "KR"),
     ("구글 뉴스 · 국내 증시", F.gnews("코스피 OR 코스닥 OR 외국인 순매수 OR 증시 마감", "ko", 1), "KR"),
-    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_marketpulse", "US"),
-    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex", "US"),
+    ("MarketWatch·Yahoo Finance·Barron's", F.gnews("(site:marketwatch.com OR site:finance.yahoo.com OR site:barrons.com) stocks OR Wall Street OR Fed", "en", 1), "US"),
     ("CNBC·Reuters·AP", F.gnews("(site:cnbc.com OR site:reuters.com OR site:apnews.com) stocks OR Wall Street OR Fed", "en", 1), "US"),
+    ("Bloomberg·WSJ·FT", F.gnews("(site:bloomberg.com OR site:wsj.com OR site:ft.com) stocks OR Wall Street OR Fed", "en", 1), "US"),
     ("구글 뉴스 · 미국 증시", F.gnews('"stock market" OR "Wall Street" OR Nasdaq OR "S&P 500"', "en", 1), "US"),
 ]
 EXTRA_DIR = Path(".")        # DART 고유번호 표 보관 폴더 (main 에서 출력 폴더로 지정)
@@ -347,7 +347,7 @@ class LiveSource:
         names = [name] + ([NAMES_EN.get(ticker, ticker)] if mkt == "US" else [])
         for x in MARKET_POOL.get(mkt, []):
             if any(F.query_regex(n).search(x["title"]) for n in names if len(n) >= 2):
-                items.append({k: x[k] for k in ("title", "link", "source", "date", "tier")})
+                items.append({k: x.get(k, "") for k in ("title", "link", "source", "src_url", "date", "tier")})
         # 중복 제거
         seen, uniq = set(), []
         for it in items:
@@ -355,7 +355,7 @@ class LiveSource:
             if k and k not in seen:
                 seen.add(k)
                 uniq.append(it)
-        return uniq[:limit + 2]
+        return F.diverse(uniq, limit + 2, per=2)
 
 
 MARKET_POOL: dict[str, list[dict]] = {}   # 시장 전체 뉴스 (build 에서 채움, 종목 뉴스 보강에도 씀)
@@ -366,7 +366,8 @@ def market_news() -> dict:
     got = {n: O.keep(v) for n, v in F.fetch_many(MARKET_FEEDS, days=1.5).items()}   # 허용 매체만
     for m in ("KR", "US"):
         MARKET_POOL[m] = F.merge(*[got[n] for n, _, mk in MARKET_FEEDS if mk == m])
-    return {"KR": MARKET_POOL["KR"][:10], "US": MARKET_POOL["US"][:10],
+    # 최신순으로만 자르면 기사를 자주 올리는 통신사가 목록을 다 채움 → 매체마다 1건씩 돌아가며 뽑음(매체당 최대 2건)
+    return {"KR": F.diverse(MARKET_POOL["KR"], 10, per=2), "US": F.diverse(MARKET_POOL["US"], 10, per=2),
             "status": {n: len(got[n]) for n, _, _ in MARKET_FEEDS}}
 
 
@@ -403,10 +404,10 @@ def google_news(query: str, lang: str, limit: int) -> list[dict]:
             pub = parsedate_to_datetime(pub).astimezone(KST).strftime("%m/%d %H:%M")
         except Exception:
             pass
-        items.append({"title": title, "link": it.findtext("link") or "", "source": src, "date": pub, "tier": tier})
-        if len(items) >= limit:
+        items.append({"title": title, "link": it.findtext("link") or "", "source": src, "src_url": src_url, "date": pub, "tier": tier})
+        if len(items) >= limit * 6:
             break
-    return items
+    return F.diverse(items, limit, per=2)       # 구글 관련도 순서를 지키되 한 매체가 몰리지 않게
 
 
 class DemoSource:
@@ -1017,8 +1018,8 @@ __DEMO__
 <section id="s4">
   <h2><span class="num">④</span>주요 종목 선정 이유와 최신 뉴스</h2>
   <div class="grid g2" style="margin-bottom:14px">
-    <div class="card"><h3>🇰🇷 국내 시장 뉴스 <span class="muted">— 방송 5사·종합일간지·경제지·통신사</span></h3><div id="mn-KR"></div></div>
-    <div class="card"><h3>🇺🇸 해외 시장 뉴스 <span class="muted">— MarketWatch·Yahoo·CNBC·Reuters 등</span></h3><div id="mn-US"></div></div>
+    <div class="card"><h3>🇰🇷 국내 시장 뉴스 <span class="muted">— 방송·종합일간지·경제지·통신사에서 매체별로 고루</span></h3><div id="mn-KR"></div></div>
+    <div class="card"><h3>🇺🇸 해외 시장 뉴스 <span class="muted">— 통신사·경제 매체에서 매체별로 고루</span></h3><div id="mn-US"></div></div>
   </div>
   <div id="stock-news"></div>
 </section>

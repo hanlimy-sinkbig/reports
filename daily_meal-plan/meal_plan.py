@@ -50,10 +50,10 @@ FOOD_FEEDS = [
     ("식품음료신문", "https://www.thinkfood.co.kr/rss/allArticle.xml"),
     ("식품저널", "https://www.foodnews.co.kr/rss/allArticle.xml"),
     ("식품외식경제", "https://www.foodbank.co.kr/rss/allArticle.xml"),
-    ("푸드투데이", "https://www.foodtoday.or.kr/rss/allArticle.xml"),
+    ("푸드투데이", F.gnews("site:foodtoday.or.kr", "ko", 2)),      # RSS 주소가 없어져(404) 구글 뉴스로
     ("농민신문", F.gnews("site:nongmin.com (농산물 OR 식품 OR 먹거리 OR 제철 OR 가격)", "ko", 2)),
 ]
-FOOD_PER_SRC = 3
+FOOD_PER_SRC = 2
 
 try:
     import requests
@@ -335,7 +335,7 @@ def fetch_news(limit: int = 10) -> list[dict]:
                 ts = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST).isoformat()
             except Exception:
                 ts = ""
-            items.append({"title": title, "link": it.findtext("link") or "", "ts": ts, "source": src, "tier": tier})
+            items.append({"title": title, "link": it.findtext("link") or "", "ts": ts, "source": src, "src_url": src_url, "tier": tier})
         items.sort(key=lambda n: n["ts"], reverse=True)
         out += items
         if len(out) >= limit:
@@ -344,13 +344,10 @@ def fetch_news(limit: int = 10) -> list[dict]:
         x["source"] = x.get("source") or "구글 뉴스"
     got = F.fetch_many(FOOD_FEEDS, days=2)
     log("식품 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
-    pool, cnt, picked = F.merge(out, *[O.keep(v) for v in got.values()]), {}, []
-    for x in pool:
-        src = x.get("source") or "구글 뉴스"
-        if cnt.get(src, 0) < FOOD_PER_SRC:
-            cnt[src] = cnt.get(src, 0) + 1
-            picked.append({"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source", src), "tier": x.get("tier")})
-    out = picked[:limit]
+    # 최신순으로 합친 뒤 매체마다 1건씩 돌아가며 뽑음(매체당 최대 FOOD_PER_SRC건) — 방송·일간지·전문지가 고루 나오게
+    pool = F.merge(out, *[O.keep(v) for v in got.values()])
+    out = [{"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source") or "구글 뉴스", "tier": x.get("tier")}
+           for x in F.diverse(pool, limit, per=FOOD_PER_SRC)]
     log(f"뉴스: {len(out)}건")
     return out
 

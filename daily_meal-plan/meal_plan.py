@@ -43,7 +43,7 @@ import feeds as F  # noqa: E402
 import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 
 # 식품 전문 매체 (2026-12 출처 확대). 한 곳이 목록을 채우지 않게 매체마다 최대 FOOD_PER_SRC건
-_FOOD_Q = " (식품 OR 먹거리 OR 외식 OR 물가 OR 제철)"
+_FOOD_Q = " (식품 OR 먹거리 OR 외식 OR 물가 OR 제철 OR 레시피 OR 밀키트 OR 배달)"
 FOOD_FEEDS = [
     # 2026-12 출처 신뢰도 개선: 방송 5사·종합일간지 5곳
     ("방송 5사(KBS·MBC·SBS·JTBC·YTN)", F.gnews(O.site_q(O.BROADCAST) + _FOOD_Q, "ko", 2)),
@@ -54,7 +54,18 @@ FOOD_FEEDS = [
     ("푸드투데이", F.gnews("site:foodtoday.or.kr", "ko", 2)),      # RSS 주소가 없어져(404) 구글 뉴스로
     ("농민신문", F.gnews("site:nongmin.com (농산물 OR 식품 OR 먹거리 OR 제철 OR 가격)", "ko", 2)),
 ]
-FOOD_PER_SRC = 2
+FOOD_PER_SRC = 3
+# 큰 테마별 뉴스 (2026-12): (큰 테마, 구글 뉴스 검색어, 제목에서 찾을 말) — 큰 테마를 누르면 그 테마 기사만 보여 줌.
+# 검색으로 받은 기사는 그 테마로, 나머지 피드 기사는 제목에 든 말로 나눕니다(한 기사가 여러 테마에 들 수 있음).
+NEWS_CATS = [
+    ("요리", "레시피 OR 집밥 OR 제철 음식 OR 식재료 OR 반찬 OR 김장",
+     r"레시피|집밥|요리|만드는 법|제철|식재료|반찬|김장|손질|장보기"),
+    ("조리", "밀키트 OR 간편식 OR 냉동식품 OR HMR OR 즉석식품 OR 편의점 도시락 OR 라면 신제품",
+     r"밀키트|간편식|HMR|냉동|즉석|레토르트|컵밥|도시락|라면|편의점|에어프라이어"),
+    ("배달", "배달앱 OR 배달의민족 OR 쿠팡이츠 OR 요기요 OR 배달비 OR 배달 음식 OR 치킨 프랜차이즈",
+     r"배달|배민|쿠팡이츠|요기요|땡겨요|프랜차이즈|가맹|외식|치킨|피자|버거"),
+]
+NEWS_ALL, NEWS_PER_CAT = 40, 25      # '전체'에 보일 기사 수, 큰 테마마다 보일 기사 수 (화면엔 10줄씩, 나머지는 스크롤)
 
 try:
     import requests
@@ -305,61 +316,53 @@ def get(url):
     return NR.retry(once, url[:80])
 
 
-def fetch_news(limit: int = 10) -> list[dict]:
+def pack_news(pool: list[dict]) -> dict:
+    """기사 묶음(c=큰 테마 목록 포함, 최신순) → {"items": 기사들, "n_all": 앞에서 몇 건이 '전체' 목록인지, "by": {큰 테마: [기사 번호]}}
+    목록마다 매체가 고루 나오게 뽑습니다(매체당 최대 FOOD_PER_SRC건)."""
+    lists = {"": F.diverse(pool, NEWS_ALL, per=FOOD_PER_SRC)}
+    for c, _, _ in NEWS_CATS:
+        lists[c] = F.diverse([x for x in pool if c in x["c"]], NEWS_PER_CAT, per=FOOD_PER_SRC)
+    items, pos = [], {}
+    for lst in lists.values():
+        for x in lst:
+            if id(x) not in pos:
+                pos[id(x)] = len(items)
+                items.append({"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source") or "구글 뉴스",
+                              "tier": x.get("tier"), "c": x["c"]})
+    return {"items": items, "n_all": len(lists[""]), "by": {c: [pos[id(x)] for x in lists[c]] for c, _, _ in NEWS_CATS}}
+
+
+def fetch_news() -> dict:
     if requests is None:
         NR.fail("오늘의 음식 뉴스", "requests 없음")
-        return []
-    out, seen = [], set()
-    for days in (1, 2):
-        url = ("https://news.google.com/rss/search?q=" + urllib.parse.quote(f"{NEWS_QUERY} when:{days}d")
-               + "&hl=ko&gl=KR&ceid=KR:ko")
-        try:
-            root = ET.fromstring(get(url).content)
-        except Exception as e:
-            log(f"뉴스 실패: {e}")
-            NR.fail("오늘의 음식 뉴스", e)
-            break
-        items = []
-        for it in root.iter("item"):
-            title = (it.findtext("title") or "").strip()
-            src, src_url = F.source_of(it)
-            if src and title.endswith(" - " + src):
-                title = title[: -len(src) - 3]
-            key = re.sub(r"\W", "", title)[:24]
-            if not title or key in seen:
-                continue
-            tier = O.tier(src, src_url)          # 허용 매체(outlets.py)만 — 목록 밖은 건너뜀
-            O.note(bool(tier), src)
-            if not tier:
-                continue
-            seen.add(key)
-            try:
-                ts = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST).isoformat()
-            except Exception:
-                ts = ""
-            items.append({"title": title, "link": it.findtext("link") or "", "ts": ts, "source": src, "src_url": src_url, "tier": tier})
-        items.sort(key=lambda n: n["ts"], reverse=True)
-        out += items
-        if len(out) >= limit:
-            break
-    for x in out:
-        x["source"] = x.get("source") or "구글 뉴스"
-    got = F.fetch_many(FOOD_FEEDS, days=2)
-    log("식품 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
-    # 최신순으로 합친 뒤 매체마다 1건씩 돌아가며 뽑음(매체당 최대 FOOD_PER_SRC건) — 방송·일간지·전문지가 고루 나오게
-    pool = F.merge(out, *[O.keep(v) for v in got.values()])
-    out = [{"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source") or "구글 뉴스", "tier": x.get("tier")}
-           for x in F.diverse(pool, limit, per=FOOD_PER_SRC)]
-    log(f"뉴스: {len(out)}건")
-    return out
+        return pack_news([])
+    cat_feeds = [(f"구글 뉴스 · {c}", F.gnews(q, "ko", 3)) for c, q, _ in NEWS_CATS]
+    feeds = [("구글 뉴스 · 음식", F.gnews(NEWS_QUERY, "ko", 2))] + cat_feeds + FOOD_FEEDS
+    got = {n: O.keep(v) for n, v in F.fetch_many(feeds, days=3).items()}       # 허용 매체만
+    log("음식 뉴스 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
+    by_query: dict[str, set] = {}                                             # 테마 검색으로 받은 기사 제목 → 테마
+    for (c, _, _), (n, _) in zip(NEWS_CATS, cat_feeds):
+        for x in got[n]:
+            by_query.setdefault(F.norm(x["title"]), set()).add(c)
+    pool = F.merge(*got.values())
+    for x in pool:
+        x["c"] = [c for c, _, rx in NEWS_CATS if c in by_query.get(F.norm(x["title"]), ()) or re.search(rx, x["title"])]
+    if not pool:
+        NR.fail("오늘의 음식 뉴스", "기사 0건")
+    news = pack_news(pool)
+    log(f"뉴스: 전체 {news['n_all']}건 · " + " · ".join(f"{c} {len(v)}건" for c, v in news["by"].items()))
+    return news
 
 
-def demo_news() -> list[dict]:
-    return [{"title": f"[데모] 오늘의 음식·식품 뉴스 헤드라인 {i + 1}", "link": "#", "ts": "", "source": "데모", "tier": ("major", "trade")[i % 2]} for i in range(10)]
+def demo_news() -> dict:
+    pool = [{"title": f"[데모] {c or '음식·식품'} 뉴스 헤드라인 {i + 1}", "link": "#", "ts": "", "source": f"데모매체{(i + k) % 7 + 1}",
+             "tier": ("major", "trade")[i % 2], "c": [c] if c else []}
+            for k, c in enumerate(["", "요리", "조리", "배달"]) for i in range(14)]
+    return pack_news(pool)
 
 
 # ---------------------------------------------------------------- 데이터 조립
-def build_data(now: dt.datetime, news: list[dict]) -> dict:
+def build_data(now: dt.datetime, news: dict) -> dict:
     dishes = [{"n": d["name"], "t": d["tags"], "time": d["time"], "lv": d["lv"], "ing": d["ing"],
                "steps": d["steps"], "kit": d["kit"], "s": d["season"]} for d in M.DISHES]
     ready = [{"n": x["name"], "t": x["tags"], "time": x["time"], "how": x["how"], "kw": x["kw"], "s": x["season"]} for x in M.READY]
@@ -370,7 +373,9 @@ def build_data(now: dt.datetime, news: list[dict]) -> dict:
         "big": [{"k": k, "e": e, "d": t} for k, e, t in M.BIG],
         "themes": {"요리": [{"k": k, "e": e} for k, e in M.THEMES], "조리": [{"k": k, "e": e} for k, e in M.READY_THEMES],
                    "배달": [{"k": k, "e": e} for k, e in M.DLV_THEMES]},
-        "plans": build_plans(now), "news": news,
+        "plans": build_plans(now), "news": news["items"], "newsall": news["n_all"], "newsby": news["by"],
+        "iconorder": {b: M.ICON_ORDER[b] + [k for k, _ in th if k not in M.ICON_ORDER[b] and k != "제철"]
+                      for b, th in (("요리", M.THEMES), ("조리", M.READY_THEMES), ("배달", M.DLV_THEMES))},
         "ctx": build_ctx(now),
         "log": HIST.by_date(), "logsum": HIST.summary(now.date()) if HIST.days else None, "logon": LOG_STATE,
         "prices": PRICES, "pricestate": PRICE_STATE, "boostdays": P.BOOST_DAYS, "mix": week_mix(now.date()),
@@ -464,7 +469,8 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:12p
  .day{min-height:0;flex-direction:row;flex-wrap:wrap;align-items:center;padding:8px}
  .dn{width:100%;font-size:13.5px}.dn .w{display:inline}
  .dish{width:auto;font-size:13.5px;padding:5px 8px}}
-.news{margin:0;padding-left:22px}.news li{padding:5px 0;border-bottom:1px solid var(--border)}
+.lgb{display:inline-block;width:4px;height:14px;border-radius:2px;margin-right:5px;vertical-align:-2px}
+.news{margin:0;padding-left:30px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.news li{padding:5px 0;border-bottom:1px solid var(--border)}
 .news a{color:var(--text-primary);text-decoration:none}.news a:hover{text-decoration:underline}
 .muted{color:var(--text-muted);font-size:12.5px}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
@@ -514,23 +520,23 @@ __DEMO__
 <section id="s2"><h2><span class="num">③</span>식단 달력</h2>
  <div class="card">
   <div class="calhead"><div class="mnav"><button id="prev" aria-label="이전 달">‹</button><b id="mtitle"></b><button id="next" aria-label="다음 달">›</button></div>
-   <div class="legend"><span>🍳 요리(레시피)</span><span>📦 조리(밀키트·간편식)</span><span>🛵 배달(음식 종류)</span><span>✔ 실제로 먹은 음식</span></div></div>
+   <div class="legend"><span><i class="lgb" style="background:var(--home)"></i>요리</span><span><i class="lgb" style="background:var(--kit)"></i>조리</span><span><i class="lgb" style="background:var(--dlv)"></i>배달</span><span>아이콘 = 작은 테마</span><span>✔ 실제로 먹은 음식</span></div></div>
   <p class="cur" id="cur"></p>
   <div id="logbox"></div>
   <div id="todaybox"></div>
   <div class="cal" id="cal"></div>
  </div></section>
 
-<section id="s4"><h2><span class="num">④</span>장보기·식사 균형</h2>
+<section id="s3"><h2><span class="num">④</span>오늘의 음식 뉴스 <span class="muted" id="newshead" style="font-weight:400"></span></h2>
+ <div class="card"><ol class="news" id="news"></ol><div class="allmore" id="newsmore"></div></div></section>
+
+<section id="s4"><h2><span class="num">⑤</span>장보기·식사 균형</h2>
  <div class="grid2">
   <div class="card"><h3>💰 이번 주 싼 재료 <span class="muted" id="pdate"></span></h3><div id="cheap"></div></div>
   <div class="card"><h3>🍽️ 주간 식사 균형 <span class="muted">— 식사 기록 기준</span></h3><div id="mix"></div></div>
  </div></section>
-<section id="s3"><h2><span class="num">⑤</span>오늘의 음식 뉴스</h2>
- <div class="card"><ol class="news" id="news"></ol></div></section>
-
 <footer>메뉴를 누르면 🍳 레시피, 📦 조리 방법·쇼핑 검색, 🛵 배달앱 검색어를 볼 수 있습니다. 배달은 음식 종류만 추천하니 가게는 배달앱에서 고르세요.
- 뉴스: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
+ 달력 아이콘은 그 음식의 작은 테마입니다. 뉴스는 큰 테마를 누르면 그 테마 기사만 보입니다 — 출처: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
 </div>
 <dialog id="dlg"><div class="mh"><div><h3 id="dt"></h3><div class="tags" id="dtags"></div></div><button class="x" id="dx" aria-label="닫기">×</button></div><div class="mb" id="db"></div></dialog>
 <script>
@@ -611,8 +617,12 @@ function renderThemes(){const mon=+months[mi].slice(5);
   const ts=t.k===''?[]:(on?sel:[...sel,t.k]);       // 숫자 = 이 테마까지 고르면 남는 메뉴 수
   const n=poolOf(kind,ts,mon).length;
   return `<button class="th${on?' on':''}" data-t="${esc(t.k)}"${!on&&!n?' disabled':''}>${t.e} ${t.k===''?big+' 모두':'#'+esc(t.k)}<small>${n}</small></button>`}).join('');}
+// 달력 아이콘 = 그 음식의 작은 테마 이모지 (D.iconorder 순서에서 가장 앞선 것). 작은 테마를 골라 놓았으면 고른 것은 빼고 골라 칸마다 다르게.
+const BIGS=['요리','조리','배달'],TE=BIGS.map(b=>Object.fromEntries(D.themes[b].map(t=>[t.k,t.e]))),IO=BIGS.map(b=>D.iconorder[b]);
+function iconOf(i,m){const d=item(i,m),skip=(big!=='전체'&&KIND[big]===m)?sel:[];
+ const t=IO[m].find(x=>d.t.includes(x)&&!skip.includes(x))||IO[m].find(x=>d.t.includes(x));return t?[TE[m][t],t]:[EMO[m],''];}
 // 요리만 오른쪽에 난이도
-function dishBtn(day,k,[i,m]){const d=item(i,m);return `<button class="dish m${m}" data-i="${i}" data-m="${m}" title="${MODE[m]}"><span class="m">${EMO[m]}</span><span class="nm">${esc(d.n)}</span>${m===0?lvTag(d):''}</button>`;}
+function dishBtn(day,k,[i,m]){const d=item(i,m),[ic,tg]=iconOf(i,m);return `<button class="dish m${m}" data-i="${i}" data-m="${m}" title="${MODE[m]}${tg?' · #'+esc(tg):''}"><span class="m">${ic}</span><span class="nm">${esc(d.n)}</span>${m===0?lvTag(d):''}</button>`;}
 function curText(cnt){const tags=sel.map(t=>'#'+esc(t)).join(' + '),unit={'요리':'메뉴','조리':'종류','배달':'음식 종류'}[big];
  if(big==='전체')return '하루 3가지: 🍳 국·찌개 + 고기·생선 메인 + 별미 · 셋째 칸은 금·토와 가끔 🛵 배달, 평일 가끔 📦 조리 · 큰 테마를 누르면 그 종류만 추천';
  if(!sel.length)return big==='요리'?'🍳 요리만: 국·찌개 + 고기·생선 메인 + 별미 (레시피를 볼 수 있어요) · 아래 작은 테마로 좁히기'
@@ -671,7 +681,19 @@ function openDish(i,m){const d=item(i,m);
   (m===0&&(CHEAPBY[i]||[]).length?`<span class="cheapt">💰 싼 재료 ${CHEAPBY[i].map(c=>esc(c.item)+' '+c.base+'%').join(', ')}</span>`:'');
  document.getElementById('db').innerHTML=m===1?blkReady(d):m===2?blkDlv(d):blkHome(d,true)+(d.kit?'<p class="other">다른 방법</p>'+blkKit(d):'');
  const dlg=document.getElementById('dlg');dlg.showModal?dlg.showModal():dlg.setAttribute('open','');document.getElementById('db').scrollTop=0;}
-function rerender(){renderThemes();renderCal();renderAll();}
+// ---- 오늘의 음식 뉴스: 큰 테마(요리·조리·배달)를 누르면 그 테마 기사만. 10줄 높이까지만 보이고 나머지는 스크롤
+const FAILS=D.fails||[];
+function renderNews(){const el=document.getElementById('news'),k=big==='전체'?'':big;
+ const list=(k?(D.newsby||{})[k]||[]:D.news.slice(0,D.newsall).map((_,i)=>i)).map(i=>D.news[i]);
+ document.getElementById('newshead').textContent=list.length?(k?`— ${EMO[KIND[k]]} ${k} 관련 ${list.length}건`:`— 전체 ${list.length}건 · 큰 테마를 누르면 그 테마 기사만`):'';
+ el.innerHTML=list.length?list.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>${n.source?` <span class="muted">${tierB(n)}${esc(n.source)}</span>`:''}</li>`).join('')
+  :`<li class="muted">${FAILS.includes('오늘의 음식 뉴스')?'<b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.':k?`오늘은 ${k} 관련 기사가 없습니다.`:'오늘 기사가 없습니다.'}</li>`;
+ fitNews();}
+function fitNews(){const el=document.getElementById('news'),n=el.querySelectorAll('li a').length,ten=[...el.children].slice(0,10);
+ el.style.maxHeight=n>10?ten.reduce((a,l)=>a+l.offsetHeight,0)+'px':'';el.scrollTop=0;
+ document.getElementById('newsmore').textContent=n>10?`10개씩 보입니다 · 목록 안에서 스크롤하면 나머지 ${n-10}개`:'';}
+window.addEventListener('resize',fitNews);
+function rerender(){renderThemes();renderCal();renderAll();renderNews();}
 document.addEventListener('click',e=>{
  const g=e.target.closest('.big');if(g){big=g.dataset.b;sel=[];try{localStorage.setItem('meal-big',big);}catch(x){}rerender();return;}
  const t=e.target.closest('.th');if(t){const k=t.dataset.t;
@@ -684,9 +706,6 @@ document.getElementById('dx').onclick=()=>dlg.close?dlg.close():dlg.removeAttrib
 dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
 document.getElementById('prev').onclick=()=>{if(mi>0){mi--;rerender();}};
 document.getElementById('next').onclick=()=>{if(mi<months.length-1){mi++;rerender();}};
-const FAILS=D.fails||[];
-document.getElementById('news').innerHTML=D.news.length?D.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>${n.source?` <span class="muted">${tierB(n)}${esc(n.source)}</span>`:''}</li>`).join('')
- :`<li class="muted">${FAILS.includes('오늘의 음식 뉴스')?'<b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.':'오늘 기사가 없습니다.'}</li>`;
 function setV(v){vsel=v;try{localStorage.setItem('meal-variant',String(v));}catch(e){}renderV();renderCal();
  const c=document.getElementById('cal');c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');}
 document.getElementById('regen').onclick=()=>setV((vsel+1)%NV);
@@ -722,7 +741,7 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
  else notes.push('메뉴와 연결된 기록이 4끼 이상 쌓이면 비율 해석을 보여 줍니다.');
  el.innerHTML+=`<div class="mixnote">${notes.map(esc).join('<br>')}</div>`;
 })();
-renderLog();renderThemes();renderV();renderCal();renderAll();
+renderLog();renderThemes();renderV();renderCal();renderAll();renderNews();
 </script></body></html>
 """
 
@@ -842,7 +861,7 @@ def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
             t(" · ".join(f"{c['item']} {c['base']:+g}%" for c in d["prices"]["cheap"]), 8.6, ACC, ind=0.01, lh=0.016, w=102)
             y[0] -= 0.01
         t("오늘의 음식 뉴스", 13, bold=True, lh=0.025)
-        for k, n in enumerate(d["news"], 1):
+        for k, n in enumerate(d["news"][:10], 1):
             t(f"{k}. {n['title']}", 8.6, ind=0.01, lh=0.0158, w=102, url=n["link"] or None)
         if not d["news"]:
             t("뉴스를 가져오지 못했습니다.", 8.5, MUTED)

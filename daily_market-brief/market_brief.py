@@ -62,6 +62,7 @@ import glossary as G  # noqa: E402
 import feeds as F  # noqa: E402  (_shared/feeds.py)
 import outlets as O  # noqa: E402  (_shared/outlets.py: 허용 매체·출처 등급)
 import scroll10 as S10  # noqa: E402  (긴 목록은 10줄만 보이고 스크롤)
+import section_nav as SN  # noqa: E402  (대분류 탭 디자인·스크롤 스파이)
 
 # 시장 전체 뉴스 (2026-12 출처 확대) — (이름, 주소, 시장). 주소가 막히면 그 피드만 비고 '출처 상태'에 표시
 MARKET_FEEDS = [
@@ -1327,6 +1328,7 @@ def main(argv=None):
     # 10줄만 보이고 나머지는 스크롤: 용어 정리, 주요 공시(미국·한국), 시장 뉴스, 종목별 뉴스·공시
     page = S10.inject(page, [("#gloss .gbody", ".gl li"), ("#sec .fl", "li"), ("#dart .fl", "li"),
                              ("#mn-KR .news", "li"), ("#mn-US .news", "li"), ("#stock-news .news", "li"), ("#stock-news .fl", "li")])
+    page = SN.inject(page)
     if args.layout == "site":
         dated = save_site(outdir, data, page, now, suffix, not args.no_pdf, args.keep_days)
     else:

@@ -41,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
 import outlets as O  # noqa: E402  (허용 매체·출처 등급)
+import section_nav as SN  # noqa: E402  (대분류 탭 디자인·스크롤 스파이)
 
 # 식품 전문 매체 (2026-12 출처 확대). 한 곳이 목록을 채우지 않게 매체마다 최대 FOOD_PER_SRC건
 _FOOD_Q = " (식품 OR 먹거리 OR 외식 OR 물가 OR 제철 OR 레시피 OR 밀키트 OR 배달)"
@@ -506,6 +507,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></div>
 <div class="regen"><button id="regen">🔄 추천 다시 받기</button><span class="vl" id="vlabel"></span><button id="vreset" hidden>처음 추천으로</button></div></header>
 __DEMO__
+<nav><a href="#s1">① 테마</a><a href="#sall">② 전체 음식</a><a href="#s2">③ 식단 달력</a><a href="#s3">④ 음식 뉴스</a><a href="#s4">⑤ 장보기·식사 균형</a></nav>
 <section id="s1"><h2><span class="num">①</span>테마</h2>
  <div class="card"><div class="bigs" id="bigs"></div><div class="themes" id="themes"></div></div></section>
 
@@ -918,7 +920,7 @@ def main(argv=None):
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
-    page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out))
+    page = SN.inject(O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out)))
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

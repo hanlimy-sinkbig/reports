@@ -39,6 +39,7 @@ import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
 import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 import scroll10 as S10  # noqa: E402  (긴 목록은 10줄만 보이고 스크롤)
+import section_nav as SN  # noqa: E402  (대분류 탭 디자인·스크롤 스파이)
 
 # 야구 전문 매체 (2026-12 출처 확대) — (이름, 주소, 넣을 칸). 칸이 None 이면 제목을 각 칸 검색어(B.NEWS_QUERIES)로 나눠 넣음
 OPEN_SECTIONS = {"amateur", "amateur2"}   # 사회인야구: 작은 지역 매체가 주로 다뤄 허용 목록 밖 매체도 싣고 '기타'로 표시
@@ -925,6 +926,7 @@ def main(argv=None):
     # (순위표·구단 정보 표는 한눈에 봐야 해서 그대로 둠)
     page = S10.inject(page, [("#hl", "li"), ('[id^="n-"] .news', "li"), ("#npb-ja", "li"), ("#deals", "tr"), ("#kor", "tr"),
                              ("#sign", "tr"), ("#mlb-games table", "tr")])
+    page = SN.inject(page)
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

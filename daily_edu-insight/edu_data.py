@@ -290,7 +290,7 @@ SOURCES = [
     ("KAIST 디지털 의과학원 착공(쿠키뉴스)", "https://www.kukinews.com/article/view/kuk202602190126"),
     ("포스텍 의대 2030 개교 사실상 무산(경북매일)", "https://kbmaeil.com/article/20260830500104"),
     ("2028 주요대 수시 N수생 제한 확대(뉴시스)", "https://www.newsis.com/view/NISX20260612_0003667413"),
-    ("뉴스: Google News + 베리타스알파·에듀진·대학저널·에듀프레스·교육플러스·한국대학신문·한국교육신문·에듀동아·조선에듀·청년의사·메디게이트", "https://www.veritas-a.com/"),
+    ("뉴스: Google News(허용 매체만) + KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향 + 베리타스알파·에듀진·대학저널·에듀프레스·교육플러스·한국대학신문·한국교육신문·에듀동아·조선에듀·청년의사·메디게이트", "https://www.veritas-a.com/"),
 ]
 
 # 주간 뉴스 검색어 (Google News, 최근 7일)

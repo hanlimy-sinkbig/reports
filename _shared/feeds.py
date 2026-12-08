@@ -7,7 +7,9 @@
     F.query_regex("의대 정원 OR 지역의사제")     # 구글 뉴스 검색어 → 제목 고르기용 정규식
     F.merge(a, b, limit=10)                      # 제목이 같은 기사 합치고 최신순
 
-기사 하나 = {"title", "link", "source", "date"(MM/DD HH:MM), "ts"(ISO, 한국 시간), "feed"(피드 이름)}
+기사 하나 = {"title", "link", "source", "date"(MM/DD HH:MM), "ts"(ISO, 한국 시간), "feed"(피드 이름),
+             "src_url"(구글 뉴스가 알려 준 매체 주소), "tier"(outlets.py 의 출처 등급, 목록 밖이면 None)}
+허용 매체만 남기려면 O.keep(items) (outlets.py).
 실패는 NR.fail("피드·<이름>") 으로 남겨 맨 아래 '출처 상태'에만 작게 표시됩니다(3일 연속 실패 시 배너).
 """
 from __future__ import annotations
@@ -24,6 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import net_retry as NR  # noqa: E402
+import outlets as O  # noqa: E402
 
 try:
     import requests
@@ -78,6 +81,14 @@ def _text(el, *names):
     return ""
 
 
+def source_of(it) -> tuple[str, str]:
+    """<source url="https://www.hankyung.com">한국경제</source> → (이름, 주소)"""
+    for c in it:
+        if c.tag.split("}")[-1] == "source":
+            return (c.text or "").strip(), (c.get("url") or "").strip()
+    return "", ""
+
+
 def clean(s: str, n: int = 200) -> str:
     s = re.sub(r"<[^>]+>", " ", html.unescape(s or ""))
     s = re.sub(r"\s+", " ", s).strip()
@@ -102,12 +113,14 @@ def fetch(name: str, url: str, limit: int = 40, days: float | None = 2, match: r
         NR.fail(f"피드·{name}", e)
         return []
     out = []
+    # 언론사 피드를 직접 받을 때는 기사 주소가 달라도 그 피드의 등급을 씀 (구글 뉴스 검색은 기사마다 매체로 판단)
+    feed_tier = None if "news.google.com" in url else O.tier(name, url)
     for it in root.iter():
         if it.tag.split("}")[-1] not in ("item", "entry"):
             continue
         title = clean(_text(it, "title"), 220)
         link = _text(it, "link") or _text(it, "guid")
-        src = _text(it, "source")
+        src, src_url = source_of(it)
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
         pub = parse_date(_text(it, "pubDate", "published", "updated", "date"))
@@ -116,7 +129,8 @@ def fetch(name: str, url: str, limit: int = 40, days: float | None = 2, match: r
         if match is not None and not match.search(title + " " + clean(_text(it, "description", "summary"), 300)):
             continue
         if title and link:
-            out.append({"title": title, "link": link, "source": src or name, "feed": name,
+            out.append({"title": title, "link": link, "source": src or name, "feed": name, "src_url": src_url,
+                        "tier": O.tier(src or name, src_url or link) or feed_tier,
                         "date": pub.strftime("%m/%d %H:%M") if pub else "", "ts": pub.isoformat() if pub else ""})
         if len(out) >= limit:
             break

@@ -34,9 +34,14 @@ import edu_data as E  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
+import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 
 # 교육 전문 매체 (2026-12 출처 확대) — 최근 7일 기사 중 분야 검색어(E.NEWS_QUERIES)에 맞는 제목을 각 분야에 더함
+_EDU_Q = " (입시 OR 대입 OR 수능 OR 의대 OR 고교학점제 OR 영재학교 OR 과학고 OR 자사고)"
 EDU_FEEDS = [
+    # 2026-12 출처 신뢰도 개선: 방송 5사·종합일간지 5곳
+    ("방송 5사(KBS·MBC·SBS·JTBC·YTN)", F.gnews(O.site_q(O.BROADCAST) + _EDU_Q, "ko", 7)),
+    ("종합일간지 5곳(조선·중앙·동아·한겨레·경향)", F.gnews(O.site_q(O.DAILIES) + _EDU_Q, "ko", 7)),
     ("베리타스알파", "https://www.veritas-a.com/rss/allArticle.xml"),
     ("에듀진", "https://www.edujin.co.kr/rss/allArticle.xml"),
     ("대학저널", "https://www.dhnews.co.kr/rss/allArticle.xml"),
@@ -52,7 +57,7 @@ EDU_FEEDS = [
 def news_with_feeds(news: dict) -> dict:
     """구글 뉴스 분야별 기사 + 교육 매체 피드에서 분야 검색어에 맞는 기사 → 분야마다 최신 10건"""
     got = F.fetch_many(EDU_FEEDS, days=7)
-    pool = [dict(x, date=x["date"][:5]) for lst in got.values() for x in lst]
+    pool = [dict(x, date=x["date"][:5]) for lst in got.values() for x in O.keep(lst)]   # 허용 매체만
     out = {}
     for lab, q in E.NEWS_QUERIES:
         rx = F.query_regex(q)
@@ -91,11 +96,15 @@ def fetch_news(label: str, q: str, limit: int = 8) -> list[dict]:
     out, seen = [], set()
     for it in root.iter("item"):
         title = (it.findtext("title") or "").strip()
-        src = (it.findtext("source") or "").strip()
+        src, src_url = F.source_of(it)
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
         key = re.sub(r"\W", "", title)[:30]
         if not title or key in seen:
+            continue
+        tier = O.tier(src, src_url)          # 허용 매체(outlets.py)만 — 목록 밖은 건너뜀
+        O.note(bool(tier), src)
+        if not tier:
             continue
         seen.add(key)
         try:
@@ -104,7 +113,7 @@ def fetch_news(label: str, q: str, limit: int = 8) -> list[dict]:
         except Exception:
             pub, ps = None, ""
         out.append({"title": title, "link": it.findtext("link") or "", "source": src, "date": ps,
-                    "ts": pub.isoformat() if pub else ""})
+                    "ts": pub.isoformat() if pub else "", "tier": tier})
         if len(out) >= limit:
             break
     log(f"뉴스 · {label}: {len(out)}건")
@@ -207,8 +216,8 @@ def events_view(now: dt.datetime) -> list[dict]:
 
 
 def demo_news():
-    return {lab: [{"title": f"[데모] {lab} 관련 가상 헤드라인 {i + 1}", "link": "#", "source": "데모", "date": "", "ts": ""}
-                  for i in range(3)] for lab, _ in E.NEWS_QUERIES}
+    return {lab: [{"title": f"[데모] {lab} 관련 가상 헤드라인 {i + 1}", "link": "#", "source": "데모", "date": "", "ts": "",
+                   "tier": ("major", "trade", "major")[i]} for i in range(3)] for lab, _ in E.NEWS_QUERIES}
 
 
 # ---------------------------------------------------------------- HTML
@@ -469,7 +478,7 @@ document.getElementById('subj').innerHTML=D.subjects.map(r=>`<tr><td>${esc(r[0])
 
 // 뉴스
 document.getElementById('news').innerHTML=Object.entries(D.news).map(([lab,items])=>`<div class="card"><h3>${esc(lab)} <span class="muted">${items.length}건</span></h3>
- ${items.length?`<ul class="news">${items.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="src">${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>`:(D.fails||[]).includes('뉴스·'+lab)?'<p class="muted"><b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.</p>':'<p class="muted">이번 주 기사가 없습니다.</p>'}</div>`).join('');
+ ${items.length?`<ul class="news">${items.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>`:(D.fails||[]).includes('뉴스·'+lab)?'<p class="muted"><b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.</p>':'<p class="muted">이번 주 기사가 없습니다.</p>'}</div>`).join('');
 document.getElementById('sources').innerHTML=D.sources.map(([t,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('');
 </script></body></html>
 """
@@ -760,7 +769,7 @@ def main(argv=None):
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
-    page = NR.inject_banner(render_html(d, a.demo), state_dir=out)
+    page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out))
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

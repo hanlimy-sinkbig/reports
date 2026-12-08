@@ -39,9 +39,14 @@ import meal_price as P  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
+import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 
 # 식품 전문 매체 (2026-12 출처 확대). 한 곳이 목록을 채우지 않게 매체마다 최대 FOOD_PER_SRC건
+_FOOD_Q = " (식품 OR 먹거리 OR 외식 OR 물가 OR 제철)"
 FOOD_FEEDS = [
+    # 2026-12 출처 신뢰도 개선: 방송 5사·종합일간지 5곳
+    ("방송 5사(KBS·MBC·SBS·JTBC·YTN)", F.gnews(O.site_q(O.BROADCAST) + _FOOD_Q, "ko", 2)),
+    ("종합일간지 5곳(조선·중앙·동아·한겨레·경향)", F.gnews(O.site_q(O.DAILIES) + _FOOD_Q, "ko", 2)),
     ("식품음료신문", "https://www.thinkfood.co.kr/rss/allArticle.xml"),
     ("식품저널", "https://www.foodnews.co.kr/rss/allArticle.xml"),
     ("식품외식경제", "https://www.foodbank.co.kr/rss/allArticle.xml"),
@@ -315,18 +320,22 @@ def fetch_news(limit: int = 10) -> list[dict]:
         items = []
         for it in root.iter("item"):
             title = (it.findtext("title") or "").strip()
-            src = (it.findtext("source") or "").strip()
+            src, src_url = F.source_of(it)
             if src and title.endswith(" - " + src):
                 title = title[: -len(src) - 3]
             key = re.sub(r"\W", "", title)[:24]
             if not title or key in seen:
+                continue
+            tier = O.tier(src, src_url)          # 허용 매체(outlets.py)만 — 목록 밖은 건너뜀
+            O.note(bool(tier), src)
+            if not tier:
                 continue
             seen.add(key)
             try:
                 ts = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST).isoformat()
             except Exception:
                 ts = ""
-            items.append({"title": title, "link": it.findtext("link") or "", "ts": ts, "source": src})
+            items.append({"title": title, "link": it.findtext("link") or "", "ts": ts, "source": src, "tier": tier})
         items.sort(key=lambda n: n["ts"], reverse=True)
         out += items
         if len(out) >= limit:
@@ -335,19 +344,19 @@ def fetch_news(limit: int = 10) -> list[dict]:
         x["source"] = x.get("source") or "구글 뉴스"
     got = F.fetch_many(FOOD_FEEDS, days=2)
     log("식품 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
-    pool, cnt, picked = F.merge(out, *got.values()), {}, []
+    pool, cnt, picked = F.merge(out, *[O.keep(v) for v in got.values()]), {}, []
     for x in pool:
         src = x.get("source") or "구글 뉴스"
         if cnt.get(src, 0) < FOOD_PER_SRC:
             cnt[src] = cnt.get(src, 0) + 1
-            picked.append({"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source", src)})
+            picked.append({"title": x["title"], "link": x["link"], "ts": x.get("ts", ""), "source": x.get("source", src), "tier": x.get("tier")})
     out = picked[:limit]
     log(f"뉴스: {len(out)}건")
     return out
 
 
 def demo_news() -> list[dict]:
-    return [{"title": f"[데모] 오늘의 음식·식품 뉴스 헤드라인 {i + 1}", "link": "#", "ts": ""} for i in range(10)]
+    return [{"title": f"[데모] 오늘의 음식·식품 뉴스 헤드라인 {i + 1}", "link": "#", "ts": "", "source": "데모", "tier": ("major", "trade")[i % 2]} for i in range(10)]
 
 
 # ---------------------------------------------------------------- 데이터 조립
@@ -516,7 +525,7 @@ __DEMO__
  <div class="card"><ol class="news" id="news"></ol></div></section>
 
 <footer>메뉴를 누르면 레시피·밀키트 주문·배달 음식점을 볼 수 있습니다. 배달 프랜차이즈는 동네마다 가맹점 유무가 다르니 지도·배달앱에서 확인하세요.
- 뉴스: Google News·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
+ 뉴스: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
 </div>
 <dialog id="dlg"><div class="mh"><div><h3 id="dt"></h3><div class="tags" id="dtags"></div></div><button class="x" id="dx" aria-label="닫기">×</button></div><div class="mb" id="db"></div></dialog>
 <script>
@@ -657,7 +666,7 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
 document.getElementById('prev').onclick=()=>{if(mi>0){mi--;renderThemes();renderCal();renderAll();}};
 document.getElementById('next').onclick=()=>{if(mi<months.length-1){mi++;renderThemes();renderCal();renderAll();}};
 const FAILS=D.fails||[];
-document.getElementById('news').innerHTML=D.news.length?D.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>${n.source?` <span class="muted">${esc(n.source)}</span>`:''}</li>`).join('')
+document.getElementById('news').innerHTML=D.news.length?D.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>${n.source?` <span class="muted">${tierB(n)}${esc(n.source)}</span>`:''}</li>`).join('')
  :`<li class="muted">${FAILS.includes('오늘의 음식 뉴스')?'<b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.':'오늘 기사가 없습니다.'}</li>`;
 function setV(v){vsel=v;try{localStorage.setItem('meal-variant',String(v));}catch(e){}renderV();renderCal();
  const c=document.getElementById('cal');c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');}
@@ -865,7 +874,7 @@ def main(argv=None):
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
-    page = NR.inject_banner(render_html(d, a.demo), state_dir=out)
+    page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out))
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

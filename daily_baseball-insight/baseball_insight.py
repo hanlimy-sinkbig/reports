@@ -37,9 +37,14 @@ import baseball_data as B  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
+import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 
 # 야구 전문 매체 (2026-12 출처 확대) — (이름, 주소, 넣을 칸). 칸이 None 이면 제목을 각 칸 검색어(B.NEWS_QUERIES)로 나눠 넣음
+OPEN_SECTIONS = {"amateur", "amateur2"}   # 사회인야구: 작은 지역 매체가 주로 다뤄 허용 목록 밖 매체도 싣고 '기타'로 표시
 BASEBALL_FEEDS = [
+    # 2026-12 출처 신뢰도 개선: 방송 5사·종합일간지 5곳
+    ("방송 5사(KBS·MBC·SBS·JTBC·YTN)", F.gnews(O.site_q(O.BROADCAST) + " 프로야구 OR KBO OR 메이저리그", "ko", 2), None),
+    ("종합일간지 5곳(조선·중앙·동아·한겨레·경향)", F.gnews(O.site_q(O.DAILIES) + " 프로야구 OR KBO OR 메이저리그", "ko", 2), None),
     ("OSEN·스포츠서울·스포티비·엑스포츠·마이데일리·일간스포츠",
      F.gnews("(site:osen.co.kr OR site:sportsseoul.com OR site:spotvnews.co.kr OR site:xportsnews.com OR site:mydaily.co.kr OR site:isplus.com) 야구", "ko", 2), None),
     ("연합뉴스 스포츠", "https://www.yna.co.kr/rss/sports.xml", None),
@@ -55,7 +60,7 @@ def news_with_feeds(news: dict) -> dict:
     got = F.fetch_many([(n, u) for n, u, _ in BASEBALL_FEEDS], days=2)
     add: dict[str, list] = {}
     for n, _, target in BASEBALL_FEEDS:
-        for x in got[n]:
+        for x in O.keep(got[n]):          # 허용 매체만
             if target:
                 add.setdefault(target, []).append(x)
                 if target == "mlb" and KOREAN_MLB_EN.search(x["title"]):
@@ -380,7 +385,9 @@ def kbo_deals(prev: dict, items: list[dict], now: dt.datetime) -> dict:
         if key in deals:
             continue
         deals[key] = {**p, "key": key, "title": it["title"], "link": it["link"], "source": it["source"],
-                      "date": (it["ts"] or now.isoformat())[:10]}
+                      "tier": it.get("tier") or O.tier(it["source"]) or "other", "date": (it["ts"] or now.isoformat())[:10]}
+    for d in deals.values():      # 등급 표시 전에 쌓인 기록은 매체 이름으로 등급을 매김(목록에 없으면 기타)
+        d.setdefault("tier", O.tier(d.get("source", "")) or "other")
     cut = (now - dt.timedelta(days=B.KBO_DEAL_KEEP_D)).date().isoformat()
     keep = sorted((d for d in deals.values() if d["date"] >= cut), key=lambda d: d["date"], reverse=True)
     return {"deals": keep}
@@ -412,7 +419,8 @@ def rank_view(ranks: dict, year: int) -> dict:
 
 
 # ---------------------------------------------------------------- 뉴스
-def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int = 2) -> list[dict]:
+def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int = 2, known_only: bool = True) -> list[dict]:
+    """구글 뉴스 검색. known_only=True 면 허용 매체(outlets.py)만, False 면 모두 싣고 목록 밖은 등급 'other'(기타)."""
     if requests is None:
         return []
     loc = {"ko": "hl=ko&gl=KR&ceid=KR:ko", "ja": "hl=ja&gl=JP&ceid=JP:ja"}[lang]
@@ -426,18 +434,23 @@ def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int 
     out, seen = [], set()
     for it in root.iter("item"):
         title = (it.findtext("title") or "").strip()
-        src = (it.findtext("source") or "").strip()
+        src, src_url = F.source_of(it)
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
         key = re.sub(r"\W", "", title)[:28]
         if not title or key in seen:
             continue
+        tier = O.tier(src, src_url)
+        if known_only:
+            O.note(bool(tier), src)
+            if not tier:
+                continue
         seen.add(key)
         try:
             pub = parsedate_to_datetime(it.findtext("pubDate") or "").astimezone(KST)
         except Exception:
             pub = None
-        out.append({"title": title, "link": it.findtext("link") or "", "source": src,
+        out.append({"title": title, "link": it.findtext("link") or "", "source": src, "tier": tier or "other",
                     "date": pub.strftime("%m/%d %H:%M") if pub else "", "ts": pub.isoformat() if pub else ""})
     out.sort(key=lambda n: n["ts"], reverse=True)
     out = out[:limit]
@@ -472,7 +485,8 @@ def demo_data(year: int):
            "divisions": [{"name": B.MLB_DIV[k], "rows": [{"rank": str(j + 1), "id": ids[(n * 5 + j) % 30], "team": B.MLB_KO[ids[(n * 5 + j) % 30]],
                                                            "w": 95 - j * 6, "l": 67 + j * 6, "pct": f".{586 - j * 37}", "gb": "-" if j == 0 else str(j * 6.0),
                                                            "streak": "W1"} for j in range(5)]} for n, k in enumerate(B.MLB_DIV_ORDER)]}
-    news = {k: [{"title": f"[데모] {lab} 가상 헤드라인 {i + 1}", "link": "#", "source": "데모", "date": "11/13 06:00", "ts": ""}
+    news = {k: [{"title": f"[데모] {lab} 가상 헤드라인 {i + 1}", "link": "#", "source": "데모", "date": "11/13 06:00", "ts": "",
+                 "tier": "other" if k in OPEN_SECTIONS and i else ("major", "trade")[i % 2]}
                 for i in range(4)] for k, lab, _ in B.NEWS_QUERIES}
     news["npb_ja"] = [{"title": f"[デモ] プロ野球 見出し {i + 1}", "link": "#", "source": "デモ", "date": "", "ts": ""} for i in range(3)]
     return kbo, npb, mlb, news
@@ -617,13 +631,13 @@ __DEMO__
  <div class="grid g2"><div class="card" id="n-amateur"></div><div class="card" id="n-amateur2"></div></div>
 </section>
 
-<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · 뉴스: Google News, OSEN·스포츠서울·스포티비뉴스·엑스포츠뉴스·마이데일리·일간스포츠·연합뉴스, MLB.com·MLB Trade Rumors·ESPN, 닛칸·스포니치·스포츠호치. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
+<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · 뉴스: Google News(허용 매체만, 사회인야구 칸은 예외), KBS·MBC·SBS·JTBC·YTN, 조선·중앙·동아·한겨레·경향, OSEN·스포츠서울·스포티비뉴스·엑스포츠뉴스·마이데일리·일간스포츠·연합뉴스, MLB.com·MLB Trade Rumors·ESPN, 닛칸·스포니치·스포츠호치. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
  비시즌에는 마지막 정규시즌 최종 순위를 보여 줍니다. · baseball_insight.py</footer>
 </div>
 <script>
 const D=__DATA__;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const li=n=>`<li>${n.tag?`<span class="tag">${esc(n.tag)}</span>`:''}<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="src">${esc(n.source)} ${esc(n.date)}</span></li>`;
+const li=n=>`<li>${n.tag?`<span class="tag">${esc(n.tag)}</span>`:''}<a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`;
 const none='<p class="muted">가져오지 못했습니다(사이트 응답 없음 또는 비시즌). 출처 링크에서 직접 확인하세요.</p>';
 const FAILS=D.fails||[];const failed=l=>FAILS.includes(l);
 const nodata='<p class="muted"><b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.</p>';
@@ -663,7 +677,7 @@ const DL=D.deals||[];
 document.getElementById('deal-note').textContent=`(최근 ${D.deal_days}일 기사 누적 · ${DL.length}건)`;
 document.getElementById('deals').innerHTML=DL.length?'<tr><th class="l">날짜</th><th class="l">구단</th><th class="l">구분</th><th class="l">계약</th><th class="l">기사</th></tr>'+
  DL.map(x=>`<tr><td class="l d">${esc(x.date.slice(5).replace('-','/'))}</td><td class="l"><b>${esc(x.teams.join('·'))}</b></td><td class="l"><span class="ty${x.kind==='트레이드'?' tr':''}">${esc(x.kind)}</span></td>
- <td class="l"><span class="amt">${esc(x.amount||'-')}</span></td><td class="l"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="src">${esc(x.source)}</span></td></tr>`).join('')
+ <td class="l"><span class="amt">${esc(x.amount||'-')}</span></td><td class="l"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a> <span class="src">${tierB(x)}${esc(x.source)}</span></td></tr>`).join('')
  :`<tr><td class="l muted">${failed('뉴스·KBO 계약')?'기사를 가져오지 못했습니다.':'아직 모인 계약 기사가 없습니다. 매일 쌓입니다.'}</td></tr>`;
 const MV=D.moves||{}, mvT=(rows,empty)=>rows.length?'<tr><th class="l">날짜</th><th class="l">선수</th><th class="l">내용</th></tr>'+
  rows.map(x=>`<tr><td class="l d">${esc(x.date.slice(5).replace('-','/'))}</td><td class="l"><b>${esc(x.name)}</b></td>
@@ -884,7 +898,7 @@ def main(argv=None):
         kbo, npb, mlb, news = demo_data(year)
     else:
         kbo, npb, mlb = fetch_kbo(), fetch_npb(year), fetch_mlb(year, now)
-        news = {k: fetch_news(lab, q, days=B.NEWS_DAYS.get(k, 2)) for k, lab, q in B.NEWS_QUERIES}
+        news = {k: fetch_news(lab, q, days=B.NEWS_DAYS.get(k, 2), known_only=k not in OPEN_SECTIONS) for k, lab, q in B.NEWS_QUERIES}
         news["npb_ja"] = fetch_news("NPB 일본어", B.NPB_JA_QUERY, limit=8, lang="ja", days=1)
         news = news_with_feeds(news)
     def load(name):
@@ -904,7 +918,7 @@ def main(argv=None):
     d["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
-    page = NR.inject_banner(render_html(d, a.demo), state_dir=out)
+    page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out), other=True)
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

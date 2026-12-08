@@ -37,6 +37,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
+import feeds as F  # noqa: E402
+import outlets as O  # noqa: E402  (허용 매체·출처 등급)
 
 try:
     import requests
@@ -91,6 +93,9 @@ FEEDS = [
     ("Google News · 블로터·디지털데일리·디지털투데이",
      gnews("(site:bloter.net OR site:ddaily.co.kr OR site:digitaltoday.co.kr) (AI OR 인공지능 OR LLM)", "ko"), "ko", "news", 20),
     ("Google News · 연합뉴스 IT", gnews("site:yna.co.kr (AI OR 인공지능 OR 생성형)", "ko"), "ko", "news", 15),
+    # 2026-12 출처 신뢰도 개선: 방송 5사·종합일간지 5곳. 종류가 news 인 기사는 허용 매체(outlets.py)만 싣습니다.
+    ("Google News · 방송 5사", gnews(O.site_q(O.BROADCAST) + " (AI OR 인공지능 OR 생성형)", "ko"), "ko", "news", 20),
+    ("Google News · 종합일간지 5곳", gnews(O.site_q(O.DAILIES) + " (AI OR 인공지능 OR 생성형)", "ko"), "ko", "news", 20),
     ("Microsoft Research", "https://www.microsoft.com/en-us/research/feed/", "en", "official", 10, "ai"),
     ("AWS Machine Learning", "https://aws.amazon.com/blogs/machine-learning/feed/", "en", "official", 8),
     ("Apple ML Research", "https://machinelearning.apple.com/rss.xml", "en", "official", 5),
@@ -238,7 +243,8 @@ def fetch_feed(feed) -> list[dict]:
         title = _clean(_text(it, "title"), 220)
         link = _text(it, "link") or _text(it, "guid")
         pub = _parse_date(_text(it, "pubDate", "published", "updated", "date"))
-        source = _text(it, "source") or name
+        src0, src_url = F.source_of(it)
+        source = src0 or name
         if source and title.endswith(" - " + source):
             title = title[: -len(source) - 3]
         summary = _clean(_text(it, "description", "summary", "content"))
@@ -247,8 +253,15 @@ def fetch_feed(feed) -> list[dict]:
         if "ai" in opt and not _AI_RE.search(title + " " + summary[:200]):
             continue
         if title and link:
+            # 출처 등급: 공식·커뮤니티는 피드 종류대로, 뉴스는 매체로 판단 — 뉴스는 허용 매체만 남김
+            tier = ({"official": "official", "community": "community"}.get(kind) or O.tier(source, src_url or link)
+                    or (None if "news.google.com" in url else O.tier(name, url)))   # 직접 받는 언론사 피드는 피드 등급
+            if kind == "news":
+                O.note(bool(tier), source)
+                if not tier:
+                    continue
             items.append({"title": title, "link": link, "source": source if kind == "news" else name,
-                          "feed": name, "lang": lang, "kind": kind, "summary": summary,
+                          "feed": name, "lang": lang, "kind": kind, "summary": summary, "tier": tier,
                           "published": pub.isoformat() if pub else None})
         if len(items) >= limit:
             break
@@ -324,7 +337,8 @@ def cluster(items: list[dict]) -> list[dict]:
     for c in clusters:
         srcs = {i["source"] for i in c["items"]}
         c["n_sources"] = len(srcs)
-        lead = sorted(c["items"], key=lambda i: (i["kind"] != "official", i["lang"] != "ko", -len(i["title"])))[0]
+        rank = {"official": 0, "major": 0, "trade": 1, "community": 2}   # 같은 조건이면 주요 매체 기사를 대표로
+        lead = sorted(c["items"], key=lambda i: (i["kind"] != "official", i["lang"] != "ko", rank.get(i.get("tier"), 3), -len(i["title"])))[0]
         c["lead"] = lead
         c["category"] = lead["category"]
         c["entities"] = sorted({e for i in c["items"] for e in i["entities"]})
@@ -1000,7 +1014,7 @@ __DEMO__
 <section id="s4"><h2><span class="num">⑤</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div>
  <div class="card" style="margin-top:14px"><h3>오늘의 논문 <span class="muted">— Hugging Face Daily Papers, 추천 많은 순 (최근 3일)</span></h3><div id="papers"></div></div></section>
 
-<footer>출처: Google News(전자신문·ZDNet Korea·블로터·디지털데일리·디지털투데이·연합뉴스 포함), AI타임스, TechCrunch, MIT Technology Review, The Verge, Ars Technica, VentureBeat, The Decoder,
+<footer>출처: Google News(허용 매체만 — KBS·MBC·SBS·JTBC·YTN, 조선·중앙·동아·한겨레·경향, 전자신문·ZDNet Korea·블로터·디지털데일리·디지털투데이·연합뉴스 포함), AI타임스, TechCrunch, MIT Technology Review, The Verge, Ars Technica, VentureBeat, The Decoder,
  GeekNews(AI 관련 글만), Hacker News(100점 이상), Reddit r/LocalLLaMA, Simon Willison 블로그,
  기업 공식 블로그(OpenAI·Google·NVIDIA·Hugging Face·Microsoft Research·AWS·Apple ML RSS, Anthropic·Meta·Microsoft·Mistral 은 공식 사이트 글을 Google News로), Hugging Face Daily Papers. 제목·요약 일부와 원문 링크만 싣습니다.
  같은 이야기는 제목 단어 겹침으로 묶어 '매체 수'로 화제도를 셉니다. 자동 생성 자료라 분류가 틀릴 수 있습니다. · ai_news.py</footer>
@@ -1030,7 +1044,7 @@ function story(c,i){
  const others=c.items.filter(x=>x.link!==l.link).slice(0,3);
  return `<div class="story">${i!=null?`<span class="rank">${i+1}</span>`:''}${isNew?'<span class="new">NEW</span>':''}${flowBadge(c.flow)}
   <a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.title)}</a>
-  <div class="sub"><span class="pill">${esc(c.category)}</span>${esc(l.source)} · ${tm(l.published)}${c.n_sources>1?` · <b>${c.n_sources}개 매체</b>`:''}${c.entities.length?' · '+c.entities.map(esc).join(', '):''}</div>
+  <div class="sub"><span class="pill">${esc(c.category)}</span>${tierB(l)}${esc(l.source)} · ${tm(l.published)}${c.n_sources>1?` · <b>${c.n_sources}개 매체</b>`:''}${c.entities.length?' · '+c.entities.map(esc).join(', '):''}</div>
   ${l.summary?`<div class="sum">${esc(l.summary)}</div>`:''}
   ${others.length?`<div class="more">같은 이야기: ${others.map(o=>`<a href="${esc(o.link)}" target="_blank" rel="noopener">${esc(o.source)}</a>`).join(' · ')}</div>`:''}</div>`;
 }
@@ -1363,7 +1377,7 @@ def demo_items(now: dt.datetime) -> list[dict]:
     for lang, title, srcs in base:
         for k, s in enumerate(srcs):
             t = title if k == 0 else title.replace("new", "latest", 1) if lang == "en" else title
-            out.append({"title": t, "link": "#", "source": s, "feed": "demo", "lang": lang, "kind": "news",
+            out.append({"title": t, "link": "#", "source": s, "feed": "demo", "lang": lang, "kind": "news", "tier": O.tier(s) or "trade",
                         "summary": "가상 요약입니다. 실제 실행 시 기사 설명이 들어갑니다." if k == 0 else "",
                         "published": (now - dt.timedelta(hours=rnd.randint(1, 30))).isoformat()})
     for f, t in [("OpenAI", "Introducing new tools for building agents"), ("Google DeepMind", "Advancing AI for science"),
@@ -1432,7 +1446,7 @@ def main(argv=None):
     data["fails"] = list(NR.FAILS)
     wd = WEEKDAY[now.weekday()]
     suffix = "_demo" if args.demo else ""
-    page = NR.inject_banner(render_html(data, args.demo), state_dir=out)
+    page = O.decorate(NR.inject_banner(render_html(data, args.demo), state_dir=out))
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{suffix}.html"
     dated.write_text(page, encoding="utf-8")

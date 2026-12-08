@@ -33,6 +33,32 @@ import edu_data as E  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
+import feeds as F  # noqa: E402
+
+# 교육 전문 매체 (2026-12 출처 확대) — 최근 7일 기사 중 분야 검색어(E.NEWS_QUERIES)에 맞는 제목을 각 분야에 더함
+EDU_FEEDS = [
+    ("베리타스알파", "https://www.veritas-a.com/rss/allArticle.xml"),
+    ("에듀진", "https://www.edujin.co.kr/rss/allArticle.xml"),
+    ("대학저널", "https://www.dhnews.co.kr/rss/allArticle.xml"),
+    ("에듀프레스", "https://www.edupress.kr/rss/allArticle.xml"),
+    ("교육플러스", "https://www.newsedu.co.kr/rss/allArticle.xml"),
+    ("한국대학신문", "https://news.unn.net/rss/allArticle.xml"),
+    ("한국교육신문·에듀동아·조선에듀", F.gnews("(site:hangyo.com OR site:edu.donga.com OR site:edu.chosun.com) "
+                                         "(입시 OR 대입 OR 고입 OR 의대 OR 영재 OR 과학고 OR 자사고)", "ko", 7)),
+    ("청년의사·메디게이트", F.gnews("(site:docdocdoc.co.kr OR site:medigatenews.com) (의대 정원 OR 의대 입시 OR 지역의사제)", "ko", 7)),
+]
+
+
+def news_with_feeds(news: dict) -> dict:
+    """구글 뉴스 분야별 기사 + 교육 매체 피드에서 분야 검색어에 맞는 기사 → 분야마다 최신 10건"""
+    got = F.fetch_many(EDU_FEEDS, days=7)
+    pool = [dict(x, date=x["date"][:5]) for lst in got.values() for x in lst]
+    out = {}
+    for lab, q in E.NEWS_QUERIES:
+        rx = F.query_regex(q)
+        out[lab] = F.merge(news.get(lab, []), [x for x in pool if rx.search(x["title"])], limit=10)
+    log("교육 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
+    return out
 
 try:
     import requests
@@ -721,7 +747,7 @@ def main(argv=None):
     now = dt.datetime.now(KST)
     out = Path(os.path.expanduser(a.outdir))
     (out / "archive").mkdir(parents=True, exist_ok=True)
-    news = demo_news() if a.demo else {lab: fetch_news(lab, q) for lab, q in E.NEWS_QUERIES}
+    news = demo_news() if a.demo else news_with_feeds({lab: fetch_news(lab, q) for lab, q in E.NEWS_QUERIES})
     press_path = out / "press.json"
     try:
         prev = json.loads(press_path.read_text(encoding="utf-8"))

@@ -59,6 +59,21 @@ KST = dt.timezone(dt.timedelta(hours=9))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import market_extra as X  # noqa: E402
 import glossary as G  # noqa: E402
+import feeds as F  # noqa: E402  (_shared/feeds.py)
+
+# 시장 전체 뉴스 (2026-12 출처 확대) — (이름, 주소, 시장). 주소가 막히면 그 피드만 비고 '출처 상태'에 표시
+MARKET_FEEDS = [
+    ("한국경제 증권", "https://www.hankyung.com/feed/finance", "KR"),
+    ("매일경제 증권", "https://www.mk.co.kr/rss/50200011/", "KR"),
+    ("연합인포맥스", "https://news.einfomax.co.kr/rss/allArticle.xml", "KR"),
+    ("연합뉴스 경제", "https://www.yna.co.kr/rss/economy.xml", "KR"),
+    ("이데일리·머니투데이·서울경제", F.gnews("(site:edaily.co.kr OR site:mt.co.kr OR site:sedaily.com) 증시 OR 코스피", "ko", 1), "KR"),
+    ("구글 뉴스 · 국내 증시", F.gnews("코스피 OR 코스닥 OR 외국인 순매수 OR 증시 마감", "ko", 1), "KR"),
+    ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_marketpulse", "US"),
+    ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex", "US"),
+    ("CNBC·Reuters·AP", F.gnews("(site:cnbc.com OR site:reuters.com OR site:apnews.com) stocks OR Wall Street OR Fed", "en", 1), "US"),
+    ("구글 뉴스 · 미국 증시", F.gnews('"stock market" OR "Wall Street" OR Nasdaq OR "S&P 500"', "en", 1), "US"),
+]
 EXTRA_DIR = Path(".")        # DART 고유번호 표 보관 폴더 (main 에서 출력 폴더로 지정)
 
 # ---------------------------------------------------------------------------
@@ -324,6 +339,11 @@ class LiveSource:
                                   "date": c.get("pubDate", "")})
             except Exception:
                 pass
+        # 시장 전체 피드에서 종목 이름이 제목에 든 기사도 더함 (출처 확대)
+        names = [name] + ([NAMES_EN.get(ticker, ticker)] if mkt == "US" else [])
+        for x in MARKET_POOL.get(mkt, []):
+            if any(F.query_regex(n).search(x["title"]) for n in names if len(n) >= 2):
+                items.append({k: x[k] for k in ("title", "link", "source", "date")})
         # 중복 제거
         seen, uniq = set(), []
         for it in items:
@@ -332,6 +352,18 @@ class LiveSource:
                 seen.add(k)
                 uniq.append(it)
         return uniq[:limit + 2]
+
+
+MARKET_POOL: dict[str, list[dict]] = {}   # 시장 전체 뉴스 (build 에서 채움, 종목 뉴스 보강에도 씀)
+
+
+def market_news() -> dict:
+    """국내·해외 시장 뉴스 각 10건 + 피드별 건수"""
+    got = F.fetch_many(MARKET_FEEDS, days=1.5)
+    for m in ("KR", "US"):
+        MARKET_POOL[m] = F.merge(*[got[n] for n, _, mk in MARKET_FEEDS if mk == m])
+    return {"KR": MARKET_POOL["KR"][:10], "US": MARKET_POOL["US"][:10],
+            "status": {n: len(got[n]) for n, _, _ in MARKET_FEEDS}}
 
 
 def google_news(query: str, lang: str, limit: int) -> list[dict]:
@@ -716,6 +748,11 @@ def build(source, top_n: int = 3, watch: list[str] | None = None, news_on: bool 
     treemaps = {"US": treemap_payload(US_UNIVERSE, hist, caps, "미국 대형주"),
                 "KR": treemap_payload(KR_UNIVERSE, hist, caps, "코스피 대형주")}
 
+    # 시장 전체 뉴스 (종목 뉴스보다 먼저 받아 종목 뉴스 보강에 씀)
+    mnews = ({"KR": [{"title": f"[데모] 국내 증시 뉴스 {i + 1}", "link": "#", "source": "데모", "date": ""} for i in range(4)],
+              "US": [{"title": f"[데모] Wall Street headline {i + 1}", "link": "#", "source": "demo", "date": ""} for i in range(4)],
+              "status": {}} if demo else market_news() if news_on else {"KR": [], "US": [], "status": {}})
+
     # (3) 주요 종목 선정
     scored = []
     for t in stocks:
@@ -765,6 +802,7 @@ def build(source, top_n: int = 3, watch: list[str] | None = None, news_on: bool 
         "indices": idx_rows, "main_charts": main_charts,
         "us_etf": us_etf, "kr_sector": kr_sec, "us_sector_w": us_sec_w, "treemaps": treemaps,
         "key_stocks": key_stocks, "sector_periods": sector_periods,
+        "market_news": mnews,
         "schedule": extra["schedule"], "sec": extra["sec"], "dart": extra["dart"], "extra_status": extra["status"],
     })
 
@@ -970,6 +1008,10 @@ __DEMO__
 
 <section id="s4">
   <h2><span class="num">④</span>주요 종목 선정 이유와 최신 뉴스</h2>
+  <div class="grid g2" style="margin-bottom:14px">
+    <div class="card"><h3>🇰🇷 국내 시장 뉴스 <span class="muted">— 한경·매경·인포맥스·연합 등</span></h3><div id="mn-KR"></div></div>
+    <div class="card"><h3>🇺🇸 해외 시장 뉴스 <span class="muted">— MarketWatch·Yahoo·CNBC·Reuters 등</span></h3><div id="mn-US"></div></div>
+  </div>
   <div id="stock-news"></div>
 </section>
 
@@ -988,7 +1030,7 @@ __DEMO__
 </section>
 
 <footer>
-  데이터: Yahoo Finance(yfinance), 뉴스: Google News RSS, 공시: SEC EDGAR·OpenDART, 일정: 연준·미 노동통계국·한국은행 발표. 자동 생성된 참고 자료이며 투자 권유가 아닙니다.
+  데이터: Yahoo Finance(yfinance), 뉴스: Google News RSS·한국경제·매일경제·연합인포맥스·연합뉴스·MarketWatch·Yahoo Finance 등(종목 이름이 든 기사는 종목 뉴스에도 추가), 공시: SEC EDGAR·OpenDART, 일정: 연준·미 노동통계국·한국은행 발표. 자동 생성된 참고 자료이며 투자 권유가 아닙니다.
   지연·누락된 데이터가 있을 수 있으니 중요한 결정 전에는 원 출처를 확인하세요. · market_brief.py
 </footer>
 </div>
@@ -1141,6 +1183,10 @@ function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '
     Object.entries(st).map(([k,v])=>k+' '+v).join(', ');
 })();
 
+// ---------- ④ 시장 뉴스 ----------
+['KR','US'].forEach(m=>{const a=((D.market_news||{})[m])||[];
+  document.getElementById('mn-'+m).innerHTML=a.length?`<ul class="news">${a.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
+    <span class="src">${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>`:'<p class="muted">오늘은 가져온 기사가 없습니다.</p>';});
 // ---------- ④ 선정 이유 · 뉴스 ----------
 document.getElementById('stock-news').innerHTML = D.key_stocks.map(k=>`
   <div class="card stock">

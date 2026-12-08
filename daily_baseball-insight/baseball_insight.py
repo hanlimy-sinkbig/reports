@@ -36,6 +36,37 @@ import baseball_data as B  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
+import feeds as F  # noqa: E402
+
+# 야구 전문 매체 (2026-12 출처 확대) — (이름, 주소, 넣을 칸). 칸이 None 이면 제목을 각 칸 검색어(B.NEWS_QUERIES)로 나눠 넣음
+BASEBALL_FEEDS = [
+    ("OSEN·스포츠서울·스포티비·엑스포츠·마이데일리·일간스포츠",
+     F.gnews("(site:osen.co.kr OR site:sportsseoul.com OR site:spotvnews.co.kr OR site:xportsnews.com OR site:mydaily.co.kr OR site:isplus.com) 야구", "ko", 2), None),
+    ("연합뉴스 스포츠", "https://www.yna.co.kr/rss/sports.xml", None),
+    ("MLB.com", "https://www.mlb.com/feeds/news/rss.xml", "mlb"),
+    ("MLB Trade Rumors", "https://www.mlbtraderumors.com/feed", "mlb"),
+    ("ESPN MLB", "https://www.espn.com/espn/rss/mlb/news", "mlb"),
+    ("닛칸·스포니치·스포츠호치", F.gnews("(site:nikkansports.com OR site:sponichi.co.jp OR site:hochi.news) プロ野球", "ja", 1), "npb_ja"),
+]
+KOREAN_MLB_EN = F.query_regex('"Jung Hoo Lee" OR "Jung-hoo Lee" OR "Hyeseong Kim" OR "Hye-seong Kim" OR "Ha-Seong Kim" OR "Ha-seong Kim" OR Korean OR KBO')
+
+
+def news_with_feeds(news: dict) -> dict:
+    got = F.fetch_many([(n, u) for n, u, _ in BASEBALL_FEEDS], days=2)
+    add: dict[str, list] = {}
+    for n, _, target in BASEBALL_FEEDS:
+        for x in got[n]:
+            if target:
+                add.setdefault(target, []).append(x)
+                if target == "mlb" and KOREAN_MLB_EN.search(x["title"]):
+                    add.setdefault("korean_mlb", []).append(x)
+            else:
+                for k, _, q in reversed(B.NEWS_QUERIES):   # 좁은 칸(이적·코리안리거 등)부터
+                    if F.query_regex(q).search(x["title"]):
+                        add.setdefault(k, []).append(x)
+                        break
+    log("야구 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
+    return {k: F.merge(news.get(k, []), add.get(k, []), limit=12) for k in set(news) | set(add)}
 
 try:
     import requests
@@ -586,7 +617,7 @@ __DEMO__
  <div class="grid g2"><div class="card" id="n-amateur"></div><div class="card" id="n-amateur2"></div></div>
 </section>
 
-<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · Google News. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
+<footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · 뉴스: Google News, OSEN·스포츠서울·스포티비뉴스·엑스포츠뉴스·마이데일리·일간스포츠·연합뉴스, MLB.com·MLB Trade Rumors·ESPN, 닛칸·스포니치·스포츠호치. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
  비시즌에는 마지막 정규시즌 최종 순위를 보여 줍니다. · baseball_insight.py</footer>
 </div>
 <script>
@@ -855,6 +886,7 @@ def main(argv=None):
         kbo, npb, mlb = fetch_kbo(), fetch_npb(year), fetch_mlb(year, now)
         news = {k: fetch_news(lab, q, days=B.NEWS_DAYS.get(k, 2)) for k, lab, q in B.NEWS_QUERIES}
         news["npb_ja"] = fetch_news("NPB 일본어", B.NPB_JA_QUERY, limit=8, lang="ja", days=1)
+        news = news_with_feeds(news)
     def load(name):
         try:
             return json.loads((out / name).read_text(encoding="utf-8"))

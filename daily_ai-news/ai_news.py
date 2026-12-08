@@ -83,6 +83,20 @@ FEEDS = [
     ("Anthropic", gnews("site:anthropic.com", "en", 7), "en", "official", 10),
     ("Meta AI", gnews("site:ai.meta.com", "en", 7), "en", "official", 10),
     ("Microsoft AI", gnews("site:blogs.microsoft.com AI", "en", 7), "en", "official", 10),
+    # 2026-12 출처 확대: 해외 전문 매체·국내 IT 매체·기업 연구 블로그·개발자 커뮤니티
+    ("The Verge AI", "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml", "en", "news", 15),
+    ("Ars Technica AI", "https://arstechnica.com/ai/feed/", "en", "news", 10),
+    ("VentureBeat AI", "https://venturebeat.com/category/ai/feed/", "en", "news", 15),
+    ("The Decoder", "https://the-decoder.com/feed/", "en", "news", 15),
+    ("Google News · 블로터·디지털데일리·디지털투데이",
+     gnews("(site:bloter.net OR site:ddaily.co.kr OR site:digitaltoday.co.kr) (AI OR 인공지능 OR LLM)", "ko"), "ko", "news", 20),
+    ("Google News · 연합뉴스 IT", gnews("site:yna.co.kr (AI OR 인공지능 OR 생성형)", "ko"), "ko", "news", 15),
+    ("Microsoft Research", "https://www.microsoft.com/en-us/research/feed/", "en", "official", 10, "ai"),
+    ("AWS Machine Learning", "https://aws.amazon.com/blogs/machine-learning/feed/", "en", "official", 8),
+    ("Apple ML Research", "https://machinelearning.apple.com/rss.xml", "en", "official", 5),
+    ("Mistral AI", gnews("site:mistral.ai", "en", 7), "en", "official", 5),
+    ("Simon Willison", "https://simonwillison.net/atom/everything/", "en", "community", 10, "ai"),
+    ("Reddit r/LocalLLaMA", "https://www.reddit.com/r/LocalLLaMA/top/.rss?t=day", "en", "community", 10),
     ("Hugging Face 오늘의 논문", "https://huggingface.co/api/daily_papers", "en", "papers", 30),
 ]
 PAPERS_WINDOW_D = 3      # 논문: 최근 3일
@@ -986,8 +1000,9 @@ __DEMO__
 <section id="s4"><h2><span class="num">⑤</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div>
  <div class="card" style="margin-top:14px"><h3>오늘의 논문 <span class="muted">— Hugging Face Daily Papers, 추천 많은 순 (최근 3일)</span></h3><div id="papers"></div></div></section>
 
-<footer>출처: Google News(전자신문·ZDNet Korea 포함), AI타임스, TechCrunch, MIT Technology Review, GeekNews(AI 관련 글만), Hacker News(100점 이상),
- 기업 공식 블로그(OpenAI·Google·NVIDIA·Hugging Face RSS, Anthropic·Meta·Microsoft 는 공식 사이트 글을 Google News로), Hugging Face Daily Papers. 제목·요약 일부와 원문 링크만 싣습니다.
+<footer>출처: Google News(전자신문·ZDNet Korea·블로터·디지털데일리·디지털투데이·연합뉴스 포함), AI타임스, TechCrunch, MIT Technology Review, The Verge, Ars Technica, VentureBeat, The Decoder,
+ GeekNews(AI 관련 글만), Hacker News(100점 이상), Reddit r/LocalLLaMA, Simon Willison 블로그,
+ 기업 공식 블로그(OpenAI·Google·NVIDIA·Hugging Face·Microsoft Research·AWS·Apple ML RSS, Anthropic·Meta·Microsoft·Mistral 은 공식 사이트 글을 Google News로), Hugging Face Daily Papers. 제목·요약 일부와 원문 링크만 싣습니다.
  같은 이야기는 제목 단어 겹침으로 묶어 '매체 수'로 화제도를 셉니다. 자동 생성 자료라 분류가 틀릴 수 있습니다. · ai_news.py</footer>
 </div>
 <script>

@@ -34,6 +34,7 @@ main 브랜치 (코드만)                      gh-pages 브랜치 (결과물, �
 - 데일리 리포트는 `daily_digest.yml`에 생성 단계를 추가하고 `daily_digest/digest.py`의 `REPORTS`에 탭을 추가합니다 (`daily_digest/README.md`).
 - 따로 도는 워크플로를 만들 때는 반드시 ① 기존 gh-pages 게시본을 먼저 가져오고 ② 자기 폴더만 바꾼 뒤 ③ `concurrency: gh-pages`로 게시해야 다른 리포트가 지워지지 않습니다.
 - 네트워크 요청은 `_shared/net_retry.py`의 `NR.retry()`로 감싸고, 끝내 실패하면 `NR.fail("항목 이름")`으로 기록한 뒤 `NR.inject_banner(page)`로 페이지에 안내를 넣습니다.
+- 뉴스 피드는 `_shared/feeds.py`(`F.fetch`·`F.gnews`·`F.query_regex`·`F.merge`)로 읽습니다. 2026-12 출처 확대로 탭마다 언론사 RSS와 구글 뉴스 `site:` 검색을 더했고, 각 리포트의 `*_FEEDS` 목록에 한 줄 추가하면 출처가 늘어납니다. 피드 하나가 막히면 그 피드만 비고 맨 아래 '출처 상태'에 표시됩니다.
 
 ## 실패 처리 (`_shared/net_retry.py`)
 - 연결 오류·시간 초과·429(요청 과다)·5xx는 최대 3번 시도(3초 → 6초 쉬고). 404처럼 다시 해도 같은 오류는 바로 포기.

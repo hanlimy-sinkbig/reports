@@ -73,8 +73,50 @@ def news_with_feeds(news: dict) -> dict:
                         add.setdefault(k, []).append(x)
                         break
     log("야구 매체 피드: " + ", ".join(f"{k} {len(v)}" for k, v in got.items()))
-    # 최신순으로 합친 뒤 매체마다 1건씩 돌아가며 뽑음(매체당 최대 3건) — 한 매체가 칸을 다 채우지 않게
-    return {k: F.diverse(F.merge(news.get(k, []), add.get(k, [])), 12, per=3) for k in set(news) | set(add)}
+    merged = {k: F.merge(news.get(k, []), add.get(k, [])) for k in set(news) | set(add)}
+    return finish_news(merged)
+
+
+# ---- 같은 사건 기사 한 번만 (2026-12) — 같은 계약·같은 발언을 여러 매체가 다른 제목으로 쓰고, 한 기사가 여러 칸에 걸리던 것 정리
+DEDUP_ORDER = ["kbo_move", "korean_mlb", "npb", "amateur", "kbo", "mlb"]   # 좁은 칸이 먼저 가져감
+AMATEUR_LABEL = "사회인·생활체육 야구"
+
+
+def _toks(title: str) -> set:
+    """제목을 낱말 앞 2글자로 줄인 집합 — 조사·어미가 달라도('전병우와'·'전병우,') 같은 낱말로 셈."""
+    t = re.sub(r"\[[^\]]*\]|\([^)]*\)", " ", title)
+    return {w[:2].lower() for w in re.findall(r"[0-9A-Za-z가-힣一-龥ぁ-んァ-ヶ]+", t) if len(w) >= 2 or w.isdigit()}
+
+
+def same_story(a: set, b: set) -> bool:
+    n = len(a & b)
+    return n >= 4 and n / max(1, min(len(a), len(b))) >= 0.5
+
+
+def dedupe_sections(news: dict) -> dict:
+    """칸 안팎에서 같은 사건 기사는 처음 것 하나만 남김(npb_ja 는 일본어 원문이라 따로)."""
+    seen: list[set] = []
+    out = dict(news)
+    for k in DEDUP_ORDER + [k for k in news if k not in DEDUP_ORDER and k != "npb_ja"]:
+        keep = []
+        for x in news.get(k, []):
+            t = _toks(x.get("title", ""))
+            if any(same_story(t, o) for o in seen):
+                continue
+            seen.append(t); keep.append(x)
+        if k in news:
+            out[k] = keep
+    return out
+
+
+def finish_news(news: dict) -> dict:
+    """사회인야구 두 칸을 하나로(제목에 '야구'가 있는 기사만) → 같은 사건 묶기 → 매체 고루 12건."""
+    news = dict(news)
+    extra = [x for x in news.pop("amateur2", []) if "야구" in x.get("title", "")]
+    news["amateur"] = F.merge([x for x in news.get("amateur", []) if "야구" in x.get("title", "") or "[데모]" in x.get("title", "")], extra)
+    news = dedupe_sections(news)
+    # 매체마다 1건씩 돌아가며 뽑음(매체당 최대 3건) — 한 매체가 칸을 다 채우지 않게
+    return {k: F.diverse(v, 12, per=3) for k, v in news.items()}
 
 try:
     import requests
@@ -465,6 +507,7 @@ def headlines(news: dict, n_per=2, total=10) -> list[dict]:
     """섹션마다 최신 기사 몇 건씩 모아 중복 없이 헤드라인을 만든다."""
     out, seen = [], set()
     for key, label, _ in B.NEWS_QUERIES:
+        label = AMATEUR_LABEL if key == "amateur" else label
         for it in news.get(key, [])[:n_per]:
             k = re.sub(r"\W", "", it["title"])[:20]
             if k not in seen:
@@ -532,7 +575,14 @@ def build_data(kbo, npb, mlb, news, now, year, moves=None, deals=None, ranks=Non
             t = mlb["teams"].get(r["id"], {})
             r["city"], r["venue"] = t.get("city", ""), t.get("venue", "")
             mlb_info.append({"div": dv["name"], "name": r["team"], "city": r["city"], "venue": r["venue"]})
-    sections = {k: {"label": lab, "items": news.get(k, []), "days": B.NEWS_DAYS.get(k, 2)} for k, lab, _ in B.NEWS_QUERIES}
+    sections = {k: {"label": AMATEUR_LABEL if k == "amateur" else lab, "items": news.get(k, []), "days": B.NEWS_DAYS.get(k, 2)}
+                for k, lab, _ in B.NEWS_QUERIES if k != "amateur2"}
+    # 비시즌(2026-12): 순위표·경기 결과가 더 바뀌지 않으면 접어서 각 리그 구역 맨 아래로. 개막해 순위 날짜가 다시 움직이면 자동으로 돌아옴
+    try:
+        kbo_off = (now.date() - dt.date.fromisoformat(kbo.get("date", ""))).days > 14
+    except ValueError:
+        kbo_off = now.month in (11, 12, 1, 2)
+    off = {"kbo": kbo_off, "npb": kbo_off, "mlb": not mlb["games"] and now.month in (11, 12, 1, 2)}
     return {
         "generated": now.strftime("%Y-%m-%d %H:%M KST"), "today": now.strftime("%Y-%m-%d"), "updated": B.UPDATED, "year": year,
         "headlines": headlines(news), "news": sections, "npb_ja": news.get("npb_ja", []),
@@ -543,6 +593,7 @@ def build_data(kbo, npb, mlb, news, now, year, moves=None, deals=None, ranks=Non
         "moves": moves or {"korean": [], "signings": [], "days": B.MLB_TX_DAYS, "sign_days": B.MLB_SIGN_DAYS},
         "deals": (deals or {}).get("deals", [])[:40], "deal_days": B.KBO_DEAL_KEEP_D,
         "ranks": rank_view(ranks or {}, year),
+        "off": off,
         "names": {"kbo": {k: v[0].split()[0] for k, v in B.KBO_TEAMS.items()}, "npb": {k: v[0] for k, v in B.NPB_TEAMS.items()}},
     }
 
@@ -579,6 +630,13 @@ tr.top td{background:var(--hl)}
 .tag{display:inline-block;font-size:11.5px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:6px}
 .muted{color:var(--text-muted);font-size:12.5px}.note{font-size:12.5px;color:var(--text-secondary);margin:8px 0 0}
 details summary{cursor:pointer;color:var(--text-secondary);font-size:13.5px;margin-top:10px}
+/* 칸 크기 통일(2026-12): 나란히 놓인 칸은 같은 높이, 목록은 정해진 높이까지만 보이고 넘치면 목록 안에서 스크롤 */
+.grid.eq{align-items:stretch}
+.fixh{max-height:340px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.fixh th{position:sticky;top:0;z-index:1;background:var(--surface-1)}
+.fixnote{font-size:12px;color:var(--text-muted);text-align:center;padding-top:6px}
+details.fold{margin-top:14px}details.fold>summary{margin:0;padding:12px 16px;background:var(--surface-1);border:1px solid var(--border);border-radius:14px;font-weight:600;font-size:14px}
+details.fold[open]>summary{margin-bottom:14px}details.fold>summary .muted{font-weight:400;margin-left:6px}
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}footer a{color:var(--text-muted)}
 td.gbc{min-width:92px}.gbb{display:inline-block;width:52px;height:8px;border-radius:4px;background:color-mix(in srgb,var(--text-muted) 18%,transparent);vertical-align:middle;margin-right:6px;overflow:hidden;direction:rtl}
 .gbb i{display:block;height:100%;background:var(--s2);opacity:.75;border-radius:4px}
@@ -597,41 +655,45 @@ __DEMO__
 <section id="s1"><h2><span class="num">①</span>오늘의 헤드라인</h2><div class="card"><ul class="news" id="hl"></ul></div></section>
 
 <section id="s2"><h2><span class="num">②</span>KBO 리그</h2>
- <div class="grid g2">
+ <div class="grid g2 eq" id="kbo-stand">
   <div class="card tbl"><h3>순위 <span class="muted" id="kbo-date"></span></h3><table id="kbo-tbl"></table>
    <details><summary>구단 정보 (연고지·홈구장)</summary><table id="kbo-info"></table></details></div>
   <div class="card"><h3>순위 변화 <span class="muted" id="bump-note"></span></h3><div class="bump" id="bump"></div></div>
  </div>
- <div class="grid g2" style="margin-top:14px"><div class="card" id="n-kbo"></div><div class="card" id="n-kbo_move"></div></div>
+ <div class="grid g2 eq" style="margin-top:14px"><div class="card" id="n-kbo"></div><div class="card" id="n-kbo_move"></div></div>
  <div class="card tbl" style="margin-top:14px"><h3>스토브리그 계약 현황 <span class="muted" id="deal-note"></span></h3><table class="mv" id="deals"></table>
   <p class="note">공식 계약 자료가 없어 기사 제목에서 '○년 총액 ○억' 같은 계약 내용이 있는 기사만 모았습니다. 같은 팀·같은 금액은 한 번만 표시합니다. 정확한 조건은 원문을 확인하세요.</p></div>
 </section>
 
 <section id="s3"><h2><span class="num">③</span>MLB</h2>
- <div class="grid g2">
+ <div class="grid g2 eq">
   <div class="card" id="n-korean_mlb"></div><div class="card" id="n-mlb"></div>
  </div>
- <div class="grid g2" style="margin-top:14px">
-  <div class="card tbl"><h3>코리안리거 이동 <span class="muted" id="kor-note"></span></h3><table class="mv" id="kor"></table></div>
-  <div class="card tbl"><h3>MLB FA 영입 <span class="muted" id="sign-note"></span></h3><table class="mv" id="sign"></table></div>
+ <div class="grid g2 eq" style="margin-top:14px">
+  <div class="card tbl"><h3>코리안리거 이동 <span class="muted" id="kor-note"></span></h3><div class="fixh"><table class="mv" id="kor"></table></div></div>
+  <div class="card tbl"><h3>MLB FA 영입 <span class="muted" id="sign-note"></span></h3><div class="fixh"><table class="mv" id="sign"></table></div></div>
  </div>
+ <div id="mlb-stand">
  <div class="card" style="margin-top:14px" id="mlb-games"></div>
  <h3 style="margin:18px 0 8px">지구별 순위 <span class="muted" id="mlb-year"></span></h3>
- <div class="grid g3" id="mlb-div"></div>
+ <div class="grid g3 eq" id="mlb-div"></div>
+ </div>
 </section>
 
 <section id="s4"><h2><span class="num">④</span>NPB (일본프로야구)</h2>
- <div class="grid g2">
+ <div id="npb-stand">
+ <div class="grid g2 eq">
   <div class="card tbl"><h3>센트럴 리그 <span class="muted" id="npb-year"></span></h3><table id="npb-c"></table></div>
   <div class="card tbl"><h3>퍼시픽 리그</h3><table id="npb-p"></table></div>
  </div>
  <div class="card tbl" style="margin-top:14px"><details><summary>구단 정보 (리그·연고지·홈구장)</summary><table id="npb-info"></table></details></div>
- <div class="grid g2" style="margin-top:14px"><div class="card" id="n-npb"></div>
-  <div class="card"><h3>일본 현지 헤드라인 <span class="muted">일본어 원문</span></h3><ul class="news" id="npb-ja"></ul></div></div>
+ </div>
+ <div class="grid g2 eq" style="margin-top:14px" id="npb-news"><div class="card" id="n-npb"></div>
+  <div class="card"><h3>일본 현지 헤드라인 <span class="muted">일본어 원문</span></h3><ul class="news fixh" id="npb-ja"></ul></div></div>
 </section>
 
 <section id="s5"><h2><span class="num">⑤</span>사회인야구</h2>
- <div class="grid g2"><div class="card" id="n-amateur"></div><div class="card" id="n-amateur2"></div></div>
+ <div class="card" id="n-amateur"></div>
 </section>
 
 <footer>출처: KBO 기록실(koreabaseball.com) · MLB Stats API(순위·경기·거래 기록) · NPB 공식(npb.jp) · 뉴스: Google News(허용 매체만, 사회인야구 칸은 예외), KBS·MBC·SBS·JTBC·YTN, 조선·중앙·동아·한겨레·경향, OSEN·스포츠서울·스포티비뉴스·엑스포츠뉴스·마이데일리·일간스포츠·연합뉴스, MLB.com·MLB Trade Rumors·ESPN, 닛칸·스포니치·스포츠호치. 기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다.
@@ -648,8 +710,10 @@ const gbNum=v=>{const x=parseFloat(String(v).replace(/[^\d.]/g,''));return isNaN
 const gbCell=(v,rows)=>{const mx=Math.max(1,...rows.map(r=>gbNum(r.gb))), x=gbNum(v);
  return `<td class="gbc"><span class="gbb" title="1위와 ${x}경기 차"><i style="width:${(100*x/mx).toFixed(0)}%"></i></span>${esc(v)}</td>`};
 document.getElementById('hl').innerHTML=D.headlines.map(li).join('')||'<li class="muted">최근 2일 기사가 없습니다.</li>';
+const HL=new Set(D.headlines.map(h=>h.link));   // 헤드라인에 실린 기사는 아래 칸에서 다시 보여 주지 않음
 for(const [k,s] of Object.entries(D.news)){const el=document.getElementById('n-'+k);if(!el)continue;
- el.innerHTML=`<h3>${esc(s.label)} <span class="muted">${s.items.length}건</span></h3>`+(s.items.length?`<ul class="news">${s.items.map(li).join('')}</ul>`:failed('뉴스·'+s.label)?nodata:`<p class="muted">최근 ${s.days}일 기사가 없습니다.</p>`);}
+ const its=s.items.filter(n=>!HL.has(n.link)), up=s.items.length-its.length;
+ el.innerHTML=`<h3>${esc(s.label)} <span class="muted">${its.length}건${up?` · 헤드라인에 ${up}건 더`:''}</span></h3>`+(its.length?`<ul class="news fixh">${its.map(li).join('')}</ul>`:up?'<p class="muted">위 헤드라인에 실린 기사가 전부입니다.</p>':failed('뉴스·'+s.label)?nodata:`<p class="muted">최근 ${s.days}일 기사가 없습니다.</p>`);}
 // KBO
 const K=D.kbo;
 document.getElementById('kbo-date').textContent=K.date?`(${K.date} 기준)`:'';
@@ -708,6 +772,16 @@ document.getElementById('npb-c').outerHTML=npbT(N.central,N.src_c);
 document.getElementById('npb-p').outerHTML=npbT(N.pacific,N.src_p);
 document.getElementById('npb-info').innerHTML='<tr><th class="l">구단</th><th class="l">리그</th><th class="l">연고지</th><th class="l">홈구장</th></tr>'+N.info.map(t=>`<tr><td class="l">${esc(t.name)}</td><td class="l">${esc(t.league)}</td><td class="l">${esc(t.city)}</td><td class="l">${esc(t.park)}</td></tr>`).join('');
 document.getElementById('npb-ja').innerHTML=D.npb_ja.map(li).join('')||(failed('뉴스·NPB 일본어')?'<li class="muted"><b>데이터 없음</b> — 가져오지 못했습니다.</li>':'<li class="muted">기사가 없습니다.</li>');
+// 넘쳐서 스크롤되는 목록 아래에 안내 한 줄
+function fixNotes(){document.querySelectorAll('.fixh').forEach(b=>{let n=b.nextElementSibling;if(!n||!n.classList.contains('fixnote')){n=document.createElement('div');n.className='fixnote';b.after(n);}
+ const over=b.scrollHeight>b.clientHeight+2;n.hidden=!over;if(over)n.textContent='목록 안에서 스크롤하면 더 볼 수 있습니다';});}
+fixNotes();addEventListener('resize',fixNotes);
+// 비시즌: 바뀌지 않는 순위표·경기 결과는 접어서 그 리그 구역 맨 아래로 (개막하면 원래 자리로)
+const OFF=D.off||{}, fold=(id,label)=>{const el=document.getElementById(id);if(!el)return;const d=document.createElement('details');d.className='fold';
+ d.innerHTML=`<summary>${label} <span class="muted">비시즌이라 접어 둠 · 눌러서 펼치기</span></summary>`;el.closest('section').appendChild(d);d.appendChild(el);};
+if(OFF.kbo)fold('kbo-stand',`${D.year} KBO 최종 순위·순위 변화`);
+if(OFF.mlb){document.getElementById('mlb-games').style.display='none';fold('mlb-stand',`${D.year} MLB 지구별 최종 순위`);}
+if(OFF.npb)fold('npb-stand',`${D.year} NPB 최종 순위·구단 정보`);
 </script></body></html>
 """
 
@@ -829,7 +903,6 @@ def render_pdf(d: dict, path: Path) -> Path:
             pg.y -= 0.008
         news_block(pg, d["news"]["npb"]["label"], d["news"]["npb"]["items"], 5)
         news_block(pg, d["news"]["amateur"]["label"], d["news"]["amateur"]["items"], 8)
-        news_block(pg, d["news"]["amateur2"]["label"], d["news"]["amateur2"]["items"], 6)
         pg.close()
 
         # 4쪽: 계약 현황 · 순위 변화 (2026-12 추가)
@@ -904,6 +977,8 @@ def main(argv=None):
         news = {k: fetch_news(lab, q, days=B.NEWS_DAYS.get(k, 2), known_only=k not in OPEN_SECTIONS) for k, lab, q in B.NEWS_QUERIES}
         news["npb_ja"] = fetch_news("NPB 일본어", B.NPB_JA_QUERY, limit=8, lang="ja", days=1)
         news = news_with_feeds(news)
+    if a.demo:
+        news = {**finish_news({k: v for k, v in news.items() if k != "npb_ja"}), "npb_ja": news["npb_ja"]}
     def load(name):
         try:
             return json.loads((out / name).read_text(encoding="utf-8"))
@@ -924,8 +999,8 @@ def main(argv=None):
     page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out), other=True)
     # 10줄만 보이고 나머지는 스크롤: 헤드라인, 칸별 뉴스, 일본 현지 헤드라인, 계약 현황, 코리안리거 이동, MLB FA 영입, MLB 경기 결과
     # (순위표·구단 정보 표는 한눈에 봐야 해서 그대로 둠)
-    page = S10.inject(page, [("#hl", "li"), ('[id^="n-"] .news', "li"), ("#npb-ja", "li"), ("#deals", "tr"), ("#kor", "tr"),
-                             ("#sign", "tr"), ("#mlb-games table", "tr")])
+    # 칸별 뉴스·일본 헤드라인·코리안리거 이동·MLB FA 영입은 칸 크기를 통일해(.fixh, 정해진 높이) 넘치면 스크롤 — 2026-12
+    page = S10.inject(page, [("#hl", "li"), ("#deals", "tr"), ("#mlb-games table", "tr")])
     page = SN.inject(page)
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"

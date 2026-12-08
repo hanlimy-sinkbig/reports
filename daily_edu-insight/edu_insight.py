@@ -287,12 +287,16 @@ table.ev tr.past td{color:var(--text-muted)}table.ev .ap{font-size:11.5px;color:
 .press .new{font-size:11px;font-weight:700;color:var(--s2);margin-right:4px}
 .press .kw{font-size:11px;color:var(--text-muted);white-space:nowrap}
 footer a{color:var(--text-muted)}
+.refhead{margin:34px 0 0;font-size:13px;color:var(--text-secondary)}.refhead a{color:var(--text-secondary)}
+details.fold>summary{cursor:pointer;padding:12px 16px;background:var(--surface-1);border:1px solid var(--border);border-radius:14px}
+details.fold>summary h2{display:inline;font-size:16px;margin:0}details.fold[open]>summary{margin-bottom:14px}
+section:has(>details.fold){margin-top:10px}
 </style></head><body><div class="wrap">
 <header><h1>교육·입시 인사이트</h1>
 <div class="meta">생성 __GENERATED__ · 정리 데이터 기준일 __UPDATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></header>
 __DEMO__
 <div id="stale"></div>
-<nav><a href="#s1">① 핵심 요약</a><a href="#s2">② 의대 정원·합격선</a><a href="#s3">③ 반도체 계약학과</a><a href="#s4">④ 고교 선택</a><a href="#s5">⑤ 대학</a><a href="#s6">⑥ 진로 조언</a><a href="#s7">⑦ 공식 발표</a><a href="#s8">⑧ 이번 주 뉴스</a></nav>
+<nav><a href="#s1">① 핵심 요약</a><a href="#s7">② 공식 발표</a><a href="#s8">③ 이번 주 뉴스</a><a href="#s2">④ 의대 정원·합격선</a><a href="#s3">⑤ 반도체 계약학과</a><a href="#s4">⑥ 고교 선택</a><a href="#s5">⑦ 대학</a><a href="#s6">⑧ 진로 조언</a></nav>
 
 <section id="s1"><h2><span class="num">①</span>핵심 요약 — 2031학년도 대입 학생 기준</h2>
  <div class="grid g3" id="kp"></div>
@@ -306,7 +310,15 @@ __DEMO__
  <p class="note">2031학년도 대입은 2028 대입 개편 체제(내신 5등급·통합형 수능)를 따릅니다. 대학별 세부 요강은 2029년경 확정되므로 그 전까지는 2028학년도 계획을 기준으로 봅니다.</p>
 </section>
 
-<section id="s2"><h2><span class="num">②</span>의대 정원과 합격선</h2>
+<section id="s7"><h2><span class="num">②</span>공식 발표 — 교육부·서울시교육청 (입시 관련, 자동 수집)</h2>
+ <div class="card"><ul class="press" id="press"></ul><p class="note" id="press-note"></p></div></section>
+
+<section id="s8"><h2><span class="num">③</span>이번 주 교육 뉴스 (최근 7일 · 자동 수집)</h2><div class="grid g2" id="news"></div></section>
+
+<p class="refhead"><b>기준 자료</b> — 정리 데이터 기준일 __UPDATED__ · 매일 바뀌지 않아 접어 두었습니다. 제목을 누르면 펼쳐집니다 ·
+ <a href="https://hanlimy-sinkbig.github.io/research/high-school/" target="_blank" rel="noopener">고교 진학 가이드(리서치)</a></p>
+
+<section id="s2"><h2><span class="num">④</span>의대 정원과 합격선</h2>
  <div class="grid g2">
   <div class="card"><h3>의대 정원 계획 (명)</h3><div id="quota" class="chart"></div><p class="note" id="quota-note"></p>
    <h3 style="margin-top:16px">권역별 의대 정원 (명)</h3><div class="tbl"><table class="num" id="quota-region"></table></div>
@@ -317,7 +329,7 @@ __DEMO__
  </div>
 </section>
 
-<section id="s3"><h2><span class="num">③</span>반도체 계약학과 정원과 합격선</h2>
+<section id="s3"><h2><span class="num">⑤</span>반도체 계약학과 정원과 합격선</h2>
  <div class="grid g2">
   <div class="card"><h3>2027학년도 모집인원 (수시·정시, 명)</h3><div id="semi-quota" class="chart" style="height:360px"></div>
    <p class="note"><span style="color:var(--s1)">■</span> 수시 &nbsp;<span style="color:var(--s2)">■</span> 정시 · 학과명 앞 [삼]=삼성전자, [SK]=SK하이닉스</p></div>
@@ -329,7 +341,7 @@ __DEMO__
  <div class="card tbl" style="margin-top:14px"><h3>수시 합격선·경쟁률</h3><table id="semi-susi"></table></div>
 </section>
 
-<section id="s4"><h2><span class="num">④</span>고교 선택 — 의대 지망 기준 비교</h2>
+<section id="s4"><h2><span class="num">⑥</span>고교 선택 — 의대 지망 기준 비교</h2>
  <div class="card tbl"><table><thead><tr><th>유형</th><th>원서 시기</th><th>경쟁률</th><th>의대 적합도</th><th>내신</th><th>장점</th><th>유의점</th></tr></thead><tbody id="types"></tbody></table>
   <p class="note">의대 적합도(★5)는 의·약학 진학 제재, 5등급제 내신 확보 난도, 서울대 지역균형 지원 가능 여부를 종합한 정리입니다. 학생의 성향·성적에 따라 달라질 수 있습니다.</p></div>
  <div class="grid g3" style="margin-top:14px">
@@ -341,21 +353,16 @@ __DEMO__
  </div>
 </section>
 
-<section id="s5"><h2><span class="num">⑤</span>대학 — 설카포 · 서성한</h2>
+<section id="s5"><h2><span class="num">⑦</span>대학 — 설카포 · 서성한</h2>
  <div class="card tbl"><table><thead><tr><th>대학</th><th>의대</th><th>반도체 계약학과</th><th>입시 포인트</th><th>참고 합격선·실적</th></tr></thead><tbody id="univ"></tbody></table></div>
 </section>
 
-<section id="s6"><h2><span class="num">⑥</span>의대·반도체 지망 학생을 위한 조언 (서울 학군지·2028년 고1 입학 기준)</h2>
+<section id="s6"><h2><span class="num">⑧</span>의대·반도체 지망 학생을 위한 조언 (서울 학군지·2028년 고1 입학 기준)</h2>
  <div class="grid g2" id="advice"></div>
  <div class="card" style="margin-top:14px"><h3>선택과목 로드맵 (2022 개정 교육과정 · 의예과 지망)</h3>
   <div class="tbl"><table><thead><tr><th>학년</th><th>영역</th><th>과목</th><th>왜</th></tr></thead><tbody id="subj"></tbody></table></div></div>
  <p class="note">이 조언은 공개 자료를 바탕으로 한 일반적 정리입니다. 고교 선택과 과목 편성은 목표 학교의 교육과정 편성표, 대학별 최신 요강, 학교 진학 상담으로 꼭 확인하세요.</p>
 </section>
-
-<section id="s7"><h2><span class="num">⑦</span>공식 발표 — 교육부·서울시교육청 (입시 관련, 자동 수집)</h2>
- <div class="card"><ul class="press" id="press"></ul><p class="note" id="press-note"></p></div></section>
-
-<section id="s8"><h2><span class="num">⑧</span>이번 주 교육 뉴스 (최근 7일 · 자동 수집)</h2><div class="grid g2" id="news"></div></section>
 
 <footer><b>출처</b><ul class="tight" id="sources"></ul>
  기사 본문은 싣지 않고 제목과 원문 링크만 제공합니다. 수치는 보도 기준이며 최종 판단은 공식 요강을 확인하세요. · edu_insight.py</footer>
@@ -483,6 +490,11 @@ document.getElementById('subj').innerHTML=D.subjects.map(r=>`<tr><td>${esc(r[0])
 document.getElementById('news').innerHTML=Object.entries(D.news).map(([lab,items])=>`<div class="card"><h3>${esc(lab)} <span class="muted">${items.length}건</span></h3>
  ${items.length?`<ul class="news">${items.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a><span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>`:(D.fails||[]).includes('뉴스·'+lab)?'<p class="muted"><b>데이터 없음</b> — 다시 시도했지만 가져오지 못했습니다. 다음 실행 때 다시 받아 옵니다.</p>':'<p class="muted">이번 주 기사가 없습니다.</p>'}</div>`).join('');
 document.getElementById('sources').innerHTML=D.sources.map(([t,u])=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a></li>`).join('');
+// 기준 자료(④~⑧)는 접어 둠 — 그래프를 다 그린 뒤 접고, 펼칠 때 크기를 다시 맞춤. 위 탭을 누르면 그 구역이 펼쳐짐 (2026-12)
+['s2','s3','s4','s5','s6'].forEach(id=>{const s=document.getElementById(id);if(!s)return;const h=s.querySelector('h2'),d=document.createElement('details'),sm=document.createElement('summary');
+ d.className='fold';sm.appendChild(h);d.appendChild(sm);while(s.firstChild)d.appendChild(s.firstChild);s.appendChild(d);});
+document.addEventListener('toggle',e=>{if(e.target.open&&window.Plotly)e.target.querySelectorAll('.js-plotly-plot').forEach(p=>Plotly.Plots.resize(p));},true);
+document.querySelectorAll('nav a').forEach(a=>a.addEventListener('click',()=>{const d=document.querySelector(a.getAttribute('href')+'>details.fold');if(d)d.open=true;}));
 </script></body></html>
 """
 

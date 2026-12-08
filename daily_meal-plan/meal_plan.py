@@ -445,6 +445,7 @@ header{display:flex;justify-content:space-between;align-items:flex-start;gap:12p
 .cur{font-size:13px;color:var(--text-secondary);margin:0 0 10px}.cur b{color:var(--accent)}
 .todaybox{background:var(--accent-soft);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
 .todaybox .dish{display:inline-flex;margin:3px 4px 0 0}
+details.morepr>summary{cursor:pointer;font-size:13px;color:var(--text-secondary);padding:8px 0}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .wd{text-align:center;font-size:12.5px;color:var(--text-secondary);font-weight:600;padding:4px 0}
 .wd.sun{color:var(--sun)}.wd.sat{color:var(--sat)}
@@ -507,11 +508,29 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></div>
 <div class="regen"><button id="regen">🔄 추천 다시 받기</button><span class="vl" id="vlabel"></span><button id="vreset" hidden>처음 추천으로</button></div></header>
 __DEMO__
-<nav><a href="#s1">① 테마</a><a href="#sall">② 전체 음식</a><a href="#s2">③ 식단 달력</a><a href="#s3">④ 음식 뉴스</a><a href="#s4">⑤ 장보기·식사 균형</a></nav>
-<section id="s1"><h2><span class="num">①</span>테마</h2>
+<nav><a href="#s0">① 오늘</a><a href="#s1">② 테마</a><a href="#s2">③ 식단 달력</a><a href="#s3">④ 음식 뉴스</a><a href="#sall">⑤ 전체 음식</a><a href="#s4">⑥ 식사 균형</a></nav>
+<section id="s0"><h2><span class="num">①</span>오늘</h2>
+ <div class="grid2" style="align-items:stretch">
+  <div class="card"><div id="todaybox"></div><div id="logbox"></div>
+   <p class="mixnote" style="margin-top:0">메뉴를 누르면 레시피·조리 방법을 볼 수 있습니다. 아래 테마를 고르거나 '추천 다시 받기'를 누르면 오늘 추천도 함께 바뀝니다.</p></div>
+  <div class="card"><h3>💰 이번 주 싼 재료 <span class="muted" id="pdate"></span></h3><div id="cheap"></div></div>
+ </div></section>
+
+<section id="s1"><h2><span class="num">②</span>테마</h2>
  <div class="card"><div class="bigs" id="bigs"></div><div class="themes" id="themes"></div></div></section>
 
-<section id="sall"><h2 class="allh"><span class="num">②</span>전체 음식 <span class="muted" id="allcnt"></span></h2>
+<section id="s2"><h2><span class="num">③</span>식단 달력</h2>
+ <div class="card">
+  <div class="calhead"><div class="mnav"><button id="prev" aria-label="이전 달">‹</button><b id="mtitle"></b><button id="next" aria-label="다음 달">›</button></div>
+   <div class="legend"><span><i class="lgb" style="background:var(--home)"></i>요리</span><span><i class="lgb" style="background:var(--kit)"></i>조리</span><span><i class="lgb" style="background:var(--dlv)"></i>배달</span><span>아이콘 = 작은 테마</span><span>✔ 실제로 먹은 음식</span></div></div>
+  <p class="cur" id="cur"></p>
+  <div class="cal" id="cal"></div>
+ </div></section>
+
+<section id="s3"><h2><span class="num">④</span>오늘의 음식 뉴스 <span class="muted" id="newshead" style="font-weight:400"></span></h2>
+ <div class="card"><ol class="news" id="news"></ol><div class="allmore" id="newsmore"></div></div></section>
+
+<section id="sall"><h2 class="allh"><span class="num">⑤</span>전체 음식 <span class="muted" id="allcnt"></span></h2>
  <div class="card allcard"><button class="alltog" id="alltog" aria-expanded="false">펼치기 ▾</button>
  <div id="allbody" hidden>
   <div class="allopt"><label><input type="checkbox" id="allsel" checked> 고른 테마에 맞는 메뉴만</label>
@@ -519,24 +538,8 @@ __DEMO__
   <div class="allhead"><span>메뉴</span><span>난이도</span><span>시간</span><span>방법</span><span>제철</span><span>테마</span></div>
   <div id="alllist"></div><div class="allmore" id="allmore"></div></div></div></section>
 
-<section id="s2"><h2><span class="num">③</span>식단 달력</h2>
- <div class="card">
-  <div class="calhead"><div class="mnav"><button id="prev" aria-label="이전 달">‹</button><b id="mtitle"></b><button id="next" aria-label="다음 달">›</button></div>
-   <div class="legend"><span><i class="lgb" style="background:var(--home)"></i>요리</span><span><i class="lgb" style="background:var(--kit)"></i>조리</span><span><i class="lgb" style="background:var(--dlv)"></i>배달</span><span>아이콘 = 작은 테마</span><span>✔ 실제로 먹은 음식</span></div></div>
-  <p class="cur" id="cur"></p>
-  <div id="logbox"></div>
-  <div id="todaybox"></div>
-  <div class="cal" id="cal"></div>
- </div></section>
-
-<section id="s3"><h2><span class="num">④</span>오늘의 음식 뉴스 <span class="muted" id="newshead" style="font-weight:400"></span></h2>
- <div class="card"><ol class="news" id="news"></ol><div class="allmore" id="newsmore"></div></div></section>
-
-<section id="s4"><h2><span class="num">⑤</span>장보기·식사 균형</h2>
- <div class="grid2">
-  <div class="card"><h3>💰 이번 주 싼 재료 <span class="muted" id="pdate"></span></h3><div id="cheap"></div></div>
-  <div class="card"><h3>🍽️ 주간 식사 균형 <span class="muted">— 식사 기록 기준</span></h3><div id="mix"></div></div>
- </div></section>
+<section id="s4" hidden><h2><span class="num">⑥</span>주간 식사 균형 <span class="muted" style="font-weight:400">— 식사 기록 기준</span></h2>
+ <div class="card"><div id="mix"></div></div></section>
 <footer>메뉴를 누르면 🍳 레시피, 📦 조리 방법·쇼핑 검색, 🛵 배달앱 검색어를 볼 수 있습니다. 배달은 음식 종류만 추천하니 가게는 배달앱에서 고르세요.
  달력 아이콘은 그 음식의 작은 테마입니다. 뉴스는 큰 테마를 누르면 그 테마 기사만 보입니다 — 출처: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
 </div>
@@ -648,8 +651,9 @@ function renderCal(){const ym=months[mi],[y,mo]=ym.split('-').map(Number);
   h+=`<div class="day${cls}"><div class="dn${w===0?' sun':w===6?' sat':''}">${day}<span class="w"> (${WD[w]})${ds===D.today?' · 오늘':''}</span></div>`+ateH+recH+'</div>';}
  document.getElementById('cal').innerHTML=h;
  const tb=document.getElementById('todaybox');
- if(D.today.slice(0,7)===ym&&plan.length){const it=plan[+D.today.slice(8)-1]||[];
-  tb.innerHTML=`<div class="todaybox"><b>오늘의 추천</b> ${it.map((x,k)=>dishBtn(0,k,x)).join('')}</div>`;}else tb.innerHTML='';}
+ const tym=D.today.slice(0,7), tp=months.includes(tym)?(tym===ym?plan:planFor(tym)):[];   // 달력에서 다른 달을 보고 있어도 오늘 추천은 그대로
+ const it=tp[+D.today.slice(8)-1]||[];
+ tb.innerHTML=`<div class="todaybox"><b>오늘의 추천</b> <span class="muted">${+D.today.slice(5,7)}/${+D.today.slice(8)}</span><br>${it.length?it.map((x,k)=>dishBtn(0,k,x)).join(''):'<span class="muted">고른 테마에 맞는 메뉴가 없습니다.</span>'}</div>`;}
 function renderLog(){const el=document.getElementById('logbox'),S=D.logsum;
  if(D.logon==='off'){el.innerHTML='<div class="logbox">📒 식사 기록 파일이 아직 연결되지 않아 기본 추천만 보여 줍니다.</div>';return;}
  if(D.logon==='fail'){el.innerHTML='<div class="logbox">📒 오늘은 식사 기록을 읽지 못해 기본 추천을 보여 줍니다. 다음 실행 때 다시 읽습니다.</div>';return;}
@@ -723,13 +727,14 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
   <span class="u">${won(x.p0)}${x.unit?' / '+esc(x.unit):''}</span><span class="c ${up?'up2':'dn2'}">${pct(x.base)}</span>
   <span class="sub" style="grid-column:1/-1;text-align:left">1주 전 ${pct(x.cw)||'-'} · 1개월 전 ${pct(x.cm)||'-'} · 1년 전 ${pct(x.cy)||'-'}</span>
   ${!up&&x.dishes.length?`<div class="ds">${x.dishes.slice(0,6).map(i=>`<button class="dish m0" data-i="${i}" data-m="0">${esc(D.dishes[i].n)}</button>`).join('')}${x.n_dishes>6?`<span class="muted">외 ${x.n_dishes-6}개${x.staple?' · 자주 쓰는 재료라 식단 가중은 안 함':''}</span>`:''}</div>`:''}</div>`;
- el.innerHTML=(PR.cheap.length?PR.cheap.map(x=>row(x,false)).join(''):'<p class="muted">1개월 전보다 싸진 재료가 없습니다.</p>')+
-  (PR.dear.length?`<p class="muted" style="margin:12px 0 2px"><b>비싸진 재료</b></p>`+PR.dear.map(x=>row(x,true)).join(''):'')+
+ const SHOW=4, ch=PR.cheap.map(x=>row(x,false));   // 첫 화면에는 가장 많이 싸진 4개만 (비싸진 재료 목록은 2026-12 삭제)
+ el.innerHTML=(ch.length?ch.slice(0,SHOW).join('')+(ch.length>SHOW?`<details class="morepr"><summary>나머지 ${ch.length-SHOW}개 더 보기</summary>${ch.slice(SHOW).join('')}</details>`:''):'<p class="muted">1개월 전보다 싸진 재료가 없습니다.</p>')+
   `<p class="mixnote">싼 재료가 든 메뉴는 오늘부터 ${D.boostdays}일 동안 식단에 더 자주 나옵니다(재료 하나당 1.3배). 퍼센트는 1개월 전 대비 소매가 · 출처: 한국농수산식품유통공사 KAMIS(공공데이터포털)</p>`;
 })();
 // 주간 식사 균형
 (function(){const el=document.getElementById('mix'),W=D.mix||[];
- if(!W.length){el.innerHTML='<p class="muted">식사 기록이 쌓이면 주마다 고기·생선·채소 비율을 막대로 보여 줍니다.</p>';return;}
+ if(!W.length){const a=document.querySelector('nav a[href="#s4"]');if(a)a.remove();return;}   // 식사 기록이 없으면 구역째 숨김(기록이 쌓이면 자동으로 나타남)
+ document.getElementById('s4').hidden=false;
  const K=[['meat','고기','#c2410c'],['fish','생선·해산물','#2a78d6'],['veg','채소','#2f8f5b'],['etc','기타','#a8a29e']];
  const md=s=>{const [y,m,d]=s.split('-');return `${+m}/${+d}`};
  el.innerHTML=W.map((w,k)=>`<div class="mixrow${k===W.length-1?' cur':''}"><span class="w">${k===W.length-1?'이번 주':md(w.start)+'~'}</span>

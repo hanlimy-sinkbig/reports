@@ -935,6 +935,9 @@ th:first-child,td:first-child{text-align:left}
 .stock{margin-bottom:18px}
 .stock-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px;margin-bottom:8px}
 .stock-head .px{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+.stock .sgrid{margin-bottom:6px}.stock details.peers{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
+.stock details.peers>summary{cursor:pointer;font-size:13.5px;font-weight:600}.stock details.peers>summary .muted{font-weight:400}
+.stock details.peers[open]>summary{margin-bottom:10px}
 .reasons{margin:6px 0 10px;padding-left:18px}
 .reasons li{margin:2px 0}
 .news{list-style:none;margin:0;padding:0}
@@ -985,21 +988,28 @@ footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 </header>
 __DEMO__
 <nav>
-  <a href="#s1">① 지수</a><a href="#s2">② 섹터 히트맵</a><a href="#s3">③ 주요 종목 차트</a>
-  <a href="#s4">④ 선정 이유·뉴스</a><a href="#s5">⑤ 연관 종목 분석</a><a href="#s6">⑥ 주요 공시</a>
+  <a href="#s1">① 지수</a><a href="#sn">② 시장 뉴스</a><a href="#s2">③ 섹터 히트맵</a>
+  <a href="#s3">④ 주요 종목</a><a href="#s6">⑤ 주요 공시</a><a href="#s7">⑥ 용어 정리</a>
 </nav>
 
 <section id="s1">
   <h2><span class="num">①</span>나스닥 · 코스피 주요 지수</h2>
   <div class="card" style="margin-bottom:14px"><ul class="summary" id="summary" style="margin:0;padding-left:18px"></ul></div>
-  <div class="card" style="margin-bottom:14px"><h3>이번 주 일정 <span class="muted">— 경제 지표·중앙은행·실적 발표 (한국 시간)</span></h3><div id="sched"></div></div>
-  __GLOSSARY__
   <div class="tiles" id="tiles"></div>
   <div class="grid g2" id="idx-charts"></div>
+  <div class="card" style="margin-top:14px"><h3>이번 주 일정 <span class="muted">— 경제 지표·중앙은행·실적 발표 (한국 시간)</span></h3><div id="sched"></div></div>
+</section>
+
+<section id="sn">
+  <h2><span class="num">②</span>시장 뉴스</h2>
+  <div class="grid g2">
+    <div class="card"><h3>🇰🇷 국내 시장 뉴스 <span class="muted">— 방송·종합일간지·경제지·통신사에서 매체별로 고루</span></h3><div id="mn-KR"></div></div>
+    <div class="card"><h3>🇺🇸 해외 시장 뉴스 <span class="muted">— 통신사·경제 매체에서 매체별로 고루</span></h3><div id="mn-US"></div></div>
+  </div>
 </section>
 
 <section id="s2">
-  <h2><span class="num">②</span>주요 섹터별 히트맵</h2>
+  <h2><span class="num">③</span>주요 섹터별 히트맵</h2>
   <div class="grid g2">
     <div class="card"><h3>미국 대형주 (S&amp;P 섹터별, 면적=시가총액)</h3><div id="tm-US" class="chart tm"></div></div>
     <div class="card"><h3>코스피 대형주 (업종별, 면적=시가총액)</h3><div id="tm-KR" class="chart tm"></div></div>
@@ -1012,32 +1022,23 @@ __DEMO__
 </section>
 
 <section id="s3">
-  <h2><span class="num">③</span>주요 종목 차트</h2>
-  <p class="muted">선정 기준: 전일 등락률을 최근 20일 평균 변동폭으로 나눈 '이상 움직임 점수'에 거래량 급증 정도를 곱해 미국·한국 각각 상위 종목 자동 선정</p>
-  <div class="grid g2" id="stock-charts"></div>
-</section>
-
-<section id="s4">
-  <h2><span class="num">④</span>주요 종목 선정 이유와 최신 뉴스</h2>
-  <div class="grid g2" style="margin-bottom:14px">
-    <div class="card"><h3>🇰🇷 국내 시장 뉴스 <span class="muted">— 방송·종합일간지·경제지·통신사에서 매체별로 고루</span></h3><div id="mn-KR"></div></div>
-    <div class="card"><h3>🇺🇸 해외 시장 뉴스 <span class="muted">— 통신사·경제 매체에서 매체별로 고루</span></h3><div id="mn-US"></div></div>
-  </div>
-  <div id="stock-news"></div>
-</section>
-
-<section id="s5">
-  <h2><span class="num">⑤</span>연관 종목 포함 분석</h2>
-  <div id="peers"></div>
+  <h2><span class="num">④</span>주요 종목 — 차트 · 선정 이유 · 뉴스 · 연관 종목</h2>
+  <p class="muted">선정 기준: 전일 등락률을 최근 20일 평균 변동폭으로 나눈 '이상 움직임 점수'에 거래량 급증 정도를 곱해 미국·한국 각각 상위 종목 자동 선정 · 종목마다 한 카드에 모았습니다</p>
+  <div id="stocks"></div>
 </section>
 
 <section id="s6">
-  <h2><span class="num">⑥</span>주요 공시 <span class="muted" style="font-size:13px;font-weight:400">최근 3일 · 유니버스 대형주</span></h2>
+  <h2><span class="num">⑤</span>주요 공시 <span class="muted" style="font-size:13px;font-weight:400">최근 3일 · 유니버스 대형주</span></h2>
   <div class="grid g2">
     <div class="card"><h3>🇺🇸 미국 (SEC)</h3><div id="sec"></div></div>
     <div class="card"><h3>🇰🇷 한국 (DART)</h3><div id="dart"></div></div>
   </div>
   <p class="legend-note" id="extra-status"></p>
+</section>
+
+<section id="s7">
+  <h2><span class="num">⑥</span>용어 정리</h2>
+  __GLOSSARY__
 </section>
 
 <footer>
@@ -1160,26 +1161,6 @@ function heatCell(v, lim){ if(v==null) return '<td class="muted">–</td>';
   document.getElementById('sp-'+m).innerHTML=rows.length?`<table class="sp"><thead><tr><th>${m==='US'?'섹터':'업종'}</th>${SP.labels.map(l=>`<th>${l}</th>`).join('')}</tr></thead><tbody>`+
    rows.map(r=>`<tr><td>${esc(r.sector)}</td>${r.vals.map((v,k)=>heatCell(v,lims[k])).join('')}</tr>`).join('')+'</tbody></table><p class="legend-note">색 농도 기준: 1일 ±2% · 1주 ±4% · 1개월 ±8% · 3개월 ±15%에서 가장 진함</p>':'<p class="muted">데이터 없음</p>';});
 
-// ---------- ③ 주요 종목 차트 ----------
-const sc = document.getElementById('stock-charts');
-D.key_stocks.forEach((k,i)=>{
-  const div = document.createElement('div'); div.className='card';
-  const flag = k.market==='US' ? '🇺🇸' : '🇰🇷';
-  div.innerHTML = `<h3>${flag} ${esc(k.name)} <span class="muted">${esc(k.ticker)} · ${esc(k.sector)}</span></h3>
-    <div class="${cls(k.stats.r1)}" style="font-variant-numeric:tabular-nums">${fmt(k.stats.close)} &nbsp;${sgn(k.stats.r1)} <span class="muted">· 거래량 ${fmt(k.stats.vr,1)}배</span></div>
-    <div id="sc-${i}" class="chart sm"></div>`;
-  sc.appendChild(div);
-  const p = k.chart;
-  const vcol = p.c.map((c,j)=> c >= p.o[j] ? C.up : C.down);
-  const tr = candle(null,p);
-  tr.forEach(t=>{t.yaxis='y';});
-  tr.push({type:'bar', x:p.x, y:p.v, yaxis:'y2', marker:{color:vcol, opacity:0.45}, name:'거래량', hovertemplate:'%{y:,.0f}'});
-  Plotly.newPlot(`sc-${i}`, tr, baseLayout({
-    yaxis:{domain:[0.28,1], gridcolor:C.grid, side:'right', tickformat:',.0f'},
-    yaxis2:{domain:[0,0.2], gridcolor:C.grid, side:'right', tickformat:'.2s', showgrid:false},
-    margin:{l:10,r:52,t:6,b:26}}), cfg);
-});
-
 // ---------- ⑥ 공시 (④에서도 씀) ----------
 function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '+x.items.join(', '):''));
   return `<li>${x.hot?'<span class="hot">주요</span>':''}<b>${esc(x.name)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(t)}</a>
@@ -1194,52 +1175,58 @@ function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '
     Object.entries(st).map(([k,v])=>k+' '+v).join(', ');
 })();
 
-// ---------- ④ 시장 뉴스 ----------
+// ---------- ② 시장 뉴스 ----------
 ['KR','US'].forEach(m=>{const a=((D.market_news||{})[m])||[];
   document.getElementById('mn-'+m).innerHTML=a.length?`<ul class="news">${a.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
     <span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>`:'<p class="muted">오늘은 가져온 기사가 없습니다.</p>';});
-// ---------- ④ 선정 이유 · 뉴스 ----------
-document.getElementById('stock-news').innerHTML = D.key_stocks.map(k=>`
-  <div class="card stock">
-    <div class="stock-head"><h3 style="margin:0">${esc(k.name)}</h3>
-      <span class="pill">${esc(k.ticker)}</span><span class="pill">${esc(k.sector)}</span>
-      <span class="px ${cls(k.stats.r1)}">${sgn(k.stats.r1)}</span></div>
-    <b style="font-size:13.5px">선정 이유</b>
-    <ul class="reasons">${k.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}
-      <li>5일 ${sgn(k.stats.r5,1)} · 1개월 ${sgn(k.stats.r20,1)} · 60일선 ${k.stats.above_ma60?'위':'아래'}</li></ul>
-    ${k.llm ? `<div class="llm"><b>뉴스 요약</b> · ${esc(k.llm)}</div>` : ''}
-    ${(()=>{const f=[...(D.sec||[]),...(D.dart||[])].filter(x=>x.ticker===k.ticker).slice(0,4);
-      return f.length?`<b style="font-size:13.5px">최근 공시</b><ul class="fl" style="margin-bottom:8px">${f.map(filingLi).join('')}</ul>`:''})()}
-    <b style="font-size:13.5px">관련 최신 뉴스</b>
-    ${k.news.length ? `<ul class="news">${k.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
-      <span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>` : '<p class="muted">최근 3일 내 허용 매체 기사가 없습니다.</p>'}
-  </div>`).join('');
-
-// ---------- ⑤ 연관 종목 ----------
-const pw = document.getElementById('peers');
+// ---------- ④ 주요 종목: 차트 · 선정 이유 · 뉴스 · 연관 종목을 종목마다 한 카드로 (2026-12 통합) ----------
+const SW = document.getElementById('stocks');
 D.key_stocks.forEach((k,i)=>{
-  const P = k.peers;
-  const div = document.createElement('div'); div.className='card stock';
+  const P = k.peers, flag = k.market==='US' ? '🇺🇸' : '🇰🇷';
+  const f = [...(D.sec||[]),...(D.dart||[])].filter(x=>x.ticker===k.ticker).slice(0,4);
   const rows = P.rows.map(r=>`<tr><td>${r.market==='US'?'🇺🇸':'🇰🇷'} ${esc(r.name)} <span class="muted">${esc(r.sector)}</span></td>
     <td class="${cls(r.r1)}">${sgn(r.r1)}</td><td class="${cls(r.r5)}">${sgn(r.r5,1)}</td><td class="${cls(r.r20)}">${sgn(r.r20,1)}</td>
     <td>${r.corr==null?'–':fmt(r.corr,2)}${r.cross?' <span class="muted">시차</span>':''}</td></tr>`).join('');
-  div.innerHTML = `<h3>${esc(k.name)}와(과) 연관 종목</h3>
-    <div class="grid g2">
-      <div><div id="pf-${i}" class="chart sm"></div>
-        <div class="legend-note" id="pl-${i}"></div></div>
-      <div class="tbl-wrap"><table><thead><tr><th>종목</th><th>전일</th><th>5일</th><th>1개월</th><th>상관(60일)</th></tr></thead>
-        <tbody><tr style="font-weight:650"><td>★ ${esc(k.name)}</td><td class="${cls(k.stats.r1)}">${sgn(k.stats.r1)}</td>
-        <td class="${cls(k.stats.r5)}">${sgn(k.stats.r5,1)}</td><td class="${cls(k.stats.r20)}">${sgn(k.stats.r20,1)}</td><td>1.00</td></tr>${rows}</tbody></table>
-        <p class="muted" style="margin:6px 0 0">시차: 한·미 교차 종목은 미국 전일 수익률과 한국 익일 수익률로 계산</p></div>
+  const div = document.createElement('div'); div.className='card stock';
+  div.innerHTML = `
+    <div class="stock-head"><h3 style="margin:0">${flag} ${esc(k.name)}</h3>
+      <span class="pill">${esc(k.ticker)}</span><span class="pill">${esc(k.sector)}</span>
+      <span class="px ${cls(k.stats.r1)}">${fmt(k.stats.close)} &nbsp;${sgn(k.stats.r1)}</span><span class="muted">거래량 ${fmt(k.stats.vr,1)}배</span></div>
+    <div class="grid g2 sgrid">
+      <div><div id="sc-${i}" class="chart sm"></div></div>
+      <div>
+        <b style="font-size:13.5px">선정 이유</b>
+        <ul class="reasons">${k.reasons.map(r=>`<li>${esc(r)}</li>`).join('')}
+          <li>5일 ${sgn(k.stats.r5,1)} · 1개월 ${sgn(k.stats.r20,1)} · 60일선 ${k.stats.above_ma60?'위':'아래'}</li></ul>
+        ${k.llm ? `<div class="llm"><b>뉴스 요약</b> · ${esc(k.llm)}</div>` : ''}
+        ${f.length?`<b style="font-size:13.5px">최근 공시</b><ul class="fl" style="margin-bottom:8px">${f.map(filingLi).join('')}</ul>`:''}
+        <b style="font-size:13.5px">관련 최신 뉴스</b>
+        ${k.news.length ? `<ul class="news">${k.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a>
+          <span class="src">${tierB(n)}${esc(n.source)} ${esc(n.date)}</span></li>`).join('')}</ul>` : '<p class="muted">최근 3일 내 허용 매체 기사가 없습니다.</p>'}
+      </div>
     </div>
-    <b style="font-size:13.5px;display:block;margin-top:10px">분석</b>
-    <ul class="notes">${P.notes.map(n=>`<li>${n}</li>`).join('') || '<li class="muted">연관 종목 데이터가 부족합니다.</li>'}</ul>`;
-  pw.appendChild(div);
+    <b style="font-size:13.5px;display:block;margin-top:10px">연관 종목 분석</b>
+    <ul class="notes">${P.notes.map(n=>`<li>${n}</li>`).join('') || '<li class="muted">연관 종목 데이터가 부족합니다.</li>'}</ul>
+    <details class="peers"><summary>연관 종목 비교 그래프·표 <span class="muted">${P.rows.length}개 · 눌러서 펼치기</span></summary>
+      <div class="grid g2">
+        <div><div id="pf-${i}" class="chart sm"></div><div class="legend-note" id="pl-${i}"></div></div>
+        <div class="tbl-wrap"><table><thead><tr><th>종목</th><th>전일</th><th>5일</th><th>1개월</th><th>상관(60일)</th></tr></thead>
+          <tbody><tr style="font-weight:650"><td>★ ${esc(k.name)}</td><td class="${cls(k.stats.r1)}">${sgn(k.stats.r1)}</td>
+          <td class="${cls(k.stats.r5)}">${sgn(k.stats.r5,1)}</td><td class="${cls(k.stats.r20)}">${sgn(k.stats.r20,1)}</td><td>1.00</td></tr>${rows}</tbody></table>
+          <p class="muted" style="margin:6px 0 0">시차: 한·미 교차 종목은 미국 전일 수익률과 한국 익일 수익률로 계산</p></div>
+      </div></details>`;
+  SW.appendChild(div);
+  const p = k.chart, vcol = p.c.map((c,j)=> c >= p.o[j] ? C.up : C.down), tr = candle(null,p);
+  tr.forEach(t=>{t.yaxis='y';});
+  tr.push({type:'bar', x:p.x, y:p.v, yaxis:'y2', marker:{color:vcol, opacity:0.45}, name:'거래량', hovertemplate:'%{y:,.0f}'});
+  Plotly.newPlot(`sc-${i}`, tr, baseLayout({
+    yaxis:{domain:[0.28,1], gridcolor:C.grid, side:'right', tickformat:',.0f'},
+    yaxis2:{domain:[0,0.2], gridcolor:C.grid, side:'right', tickformat:'.2s', showgrid:false},
+    margin:{l:10,r:52,t:6,b:26}}), cfg);
   const keys = Object.keys(P.perf);
-  const tr = keys.map((t,j)=>({type:'scatter', mode:'lines', x:P.perf[t].x, y:P.perf[t].y, name:P.perf[t].name,
-     line:{color:C.s[j % C.s.length], width: j===0?3:1.6}, opacity: j===0?1:0.85,
-     hovertemplate:'%{y:.1f}'}));
-  Plotly.newPlot(`pf-${i}`, tr, baseLayout({yaxis:{gridcolor:C.grid, side:'right', tickformat:'.0f'},
+  Plotly.newPlot(`pf-${i}`, keys.map((t,j)=>({type:'scatter', mode:'lines', x:P.perf[t].x, y:P.perf[t].y, name:P.perf[t].name,
+     line:{color:C.s[j % C.s.length], width: j===0?3:1.6}, opacity: j===0?1:0.85, hovertemplate:'%{y:.1f}'})),
+    baseLayout({yaxis:{gridcolor:C.grid, side:'right', tickformat:'.0f'},
     shapes:[{type:'line', xref:'paper', x0:0, x1:1, y0:100, y1:100, line:{color:C.muted, width:1, dash:'dot'}}]}), cfg);
   document.getElementById(`pl-${i}`).innerHTML = '최근 1개월 성과(시작=100): ' + keys.map((t,j)=>
     `<span style="color:${C.s[j % C.s.length]}">━</span> ${esc(P.perf[t].name)}`).join(' &nbsp;');
@@ -1327,7 +1314,7 @@ def main(argv=None):
     page = O.decorate(NR.inject_banner(render(data), state_dir=outdir))
     # 10줄만 보이고 나머지는 스크롤: 용어 정리, 주요 공시(미국·한국), 시장 뉴스, 종목별 뉴스·공시
     page = S10.inject(page, [("#gloss .gbody", ".gl li"), ("#sec .fl", "li"), ("#dart .fl", "li"),
-                             ("#mn-KR .news", "li"), ("#mn-US .news", "li"), ("#stock-news .news", "li"), ("#stock-news .fl", "li")])
+                             ("#mn-KR .news", "li"), ("#mn-US .news", "li"), ("#stocks .news", "li"), ("#stocks .fl", "li")])
     page = SN.inject(page)
     if args.layout == "site":
         dated = save_site(outdir, data, page, now, suffix, not args.no_pdf, args.keep_days)

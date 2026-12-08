@@ -114,19 +114,30 @@ OFFICIAL_WINDOW_D = 7    # 공식 블로그: 최근 7일
 
 CATEGORIES = [  # (이름, 키워드) — 위에서부터 먼저 맞는 것으로 분류
     ("국내", ["네이버", "카카오", "삼성", "lg ", "엘지", "sk텔레콤", "skt", "kt ", "업스테이지", "하이퍼클로바",
-              "엑사원", "과기정통부", "과기부", "국내", "한국형", "k-ai", "korea", "korean", "리벨리온", "퓨리오사"]),
+              "엑사원", "과기정통부", "과기부", "국내", "한국형", "k-ai", "korea", "korean", "리벨리온", "퓨리오사",
+              # 2026-12 '기타' 줄이기: 공공기관·지자체·국내 기업 도입 소식
+              "공단", "공사", "지자체", "구청", "시청", "도청", "교육청", "진흥원", "kisa", "kdi", "소비자원", "지식재산처",
+              "은행", "제조업", "중소기업", "현대", "한화", "cj", "포스코", "롯데", "k방산", "한국"]),
     ("정책·규제", ["regulat", "law", "policy", "act ", "senate", "congress", "government", "eu ", "lawsuit", "court",
                 "copyright", "ban", "규제", "법안", "법 ", "정부", "정책", "소송", "저작권", "가이드라인", "기본법"]),
+    ("보안·안전", ["security", "cyber", "hack", "encrypt", "safety", "deepfake", "scam", "fraud", "malware", "vulnerab",
+                "jailbreak", "misinformation", "보안", "해킹", "해커", "암호", "안전", "딥페이크", "사기", "조작", "가짜", "밀수",
+                "악용", "부정행위", "유출"]),
     ("투자·산업", ["funding", "raises", "valuation", "acquir", "ipo", "revenue", "deal", "invest", "data center",
-                "datacenter", "chip", "gpu", "stock", "shares", "billion", "투자", "인수", "매출", "상장", "반도체",
-                "데이터센터", "칩", "주가", "조원", "억 달러", "억달러"]),
+                "datacenter", "chip", "gpu", "stock", "shares", "billion", "futures", "market", "earnings", "credit",
+                "margin", "투자", "인수", "매출", "상장", "반도체", "데이터센터", "칩", "주가", "조원", "억 달러", "억달러",
+                "수주", "실적", "수출", "증시"]),
     ("연구", ["research", "paper", "benchmark", "study", "arxiv", "researchers", "scientists", "breakthrough",
-            "논문", "연구", "벤치마크", "학회"]),
+            "논문", "연구", "벤치마크", "학회", "기술 개발"]),
+    ("사회·일자리", ["layoff", "jobs", "workers", "hiring", "school", "student", "education", "society", "paranoia",
+                 "artists", "music", "writing", "일자리", "채용", "해고", "고용", "교육", "수능", "학교", "학생", "전공의",
+                 "의료", "여론", "소비자", "일상", "직장", "세대"]),
     ("모델·제품", ["launch", "release", "unveil", "introduc", "model", "gpt", "claude", "gemini", "llama", "agent",
-               "app", "feature", "update", "출시", "공개", "발표", "모델", "에이전트", "서비스", "업데이트", "기능"]),
+               "app", "feature", "update", "assistant", "tool", "llm", "출시", "공개", "발표", "모델", "에이전트", "서비스",
+               "업데이트", "기능", "비서", "도구", "챗봇"]),
 ]
 CAT_ORDER = [c for c, _ in CATEGORIES] + ["기타"]
-CAT_DISPLAY = ["모델·제품", "연구", "정책·규제", "투자·산업", "국내", "기타"]
+CAT_DISPLAY = ["모델·제품", "투자·산업", "정책·규제", "보안·안전", "연구", "사회·일자리", "국내", "기타"]
 
 ENTITIES = {  # 표시 이름: [패턴(영문은 단어 경계)]
     "OpenAI": ["openai", "chatgpt", "gpt-", "gpt5", "sora", "오픈ai", "오픈AI", "챗gpt", "챗GPT"],
@@ -304,6 +315,9 @@ def categorize(it: dict) -> str:
             continue
         if any(k in text for k in kws):
             return name
+    # 어느 분야에도 안 걸린 한국어 기사 중 해외 기업 이름이 없는 것은 국내 소식으로 봄
+    if it["lang"] == "ko" and not entities_of(it):
+        return "국내"
     return "기타"
 
 
@@ -970,6 +984,7 @@ table.heat th{font-weight:500;color:var(--text-muted);font-size:11px;padding:2px
 table.heat td{text-align:center;border-radius:4px;padding:5px 2px;min-width:30px}
 table.heat td.n{text-align:left;font-weight:600;white-space:nowrap;padding-right:6px}
 table.heat td.t{color:var(--text-secondary);font-weight:600}
+table.heat td.t.up{color:var(--new);white-space:nowrap}table.heat td.t.down{color:var(--accent);white-space:nowrap}
 .paper{padding:9px 0;border-bottom:1px solid var(--border)}.paper:last-child{border-bottom:none}
 .paper a{color:var(--text-primary);text-decoration:none;font-weight:600}.paper a:hover{text-decoration:underline}
 .paper .up{display:inline-block;min-width:42px;font-size:12px;font-weight:700;color:var(--s2);font-variant-numeric:tabular-nums}
@@ -978,16 +993,22 @@ table.heat td.t{color:var(--text-secondary);font-weight:600}
 <header><h1>AI 뉴스 대시보드</h1>
 <div class="meta">생성 __GENERATED__ · 최근 36시간 뉴스 · 공식 블로그 최근 7일 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 대시보드</a></div></header>
 __DEMO__
-<nav><a href="#s1">① 오늘의 핵심</a><a href="#sw">② 이번 주 흐름</a><a href="#s2">③ 숫자로 보는 오늘</a><a href="#s3">④ 분야별 뉴스</a><a href="#s4">⑤ 공식 발표</a></nav>
+<nav><a href="#s1">① 오늘의 핵심</a><a href="#s3">② 분야별 뉴스</a><a href="#s4">③ 공식 발표·논문</a><a href="#sw">④ 이번 주 흐름</a><a href="#s2">⑤ 숫자로 보는 오늘</a></nav>
 
 <section id="s1"><h2><span class="num">①</span>오늘의 핵심</h2>
- <div class="tiles" id="tiles"></div>
  <div class="card" id="brief-card" style="margin-bottom:14px;display:none"><h3>AI 브리핑</h3><ul class="brief" id="brief" style="margin:0;padding-left:18px"></ul>
   <p class="muted" style="margin:6px 0 0">헤드라인을 바탕으로 AI가 요약했습니다. 세부 사실은 원문을 확인하세요.</p></div>
- <div class="card"><h3>가장 많이 다뤄진 이야기 TOP 10</h3><div id="top"></div></div>
+ <div class="card"><h3>가장 많이 다뤄진 이야기 TOP 10 <span class="muted" id="counts"></span></h3><div id="top"></div></div>
 </section>
 
-<section id="sw"><h2><span class="num">②</span>이번 주 흐름 <span class="muted" id="wk-range"></span></h2>
+<section id="s3"><h2><span class="num">②</span>분야별 뉴스</h2>
+ <div class="card"><div class="tabs" id="tabs"></div><div id="catlist"></div></div>
+</section>
+
+<section id="s4"><h2><span class="num">③</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div>
+ <div class="card" style="margin-top:14px"><h3>오늘의 논문 <span class="muted">— Hugging Face Daily Papers, 추천 많은 순 (최근 3일)</span></h3><div id="papers"></div></div></section>
+
+<section id="sw"><h2><span class="num">④</span>이번 주 흐름 <span class="muted" id="wk-range"></span></h2>
  <div class="card" style="margin-bottom:14px"><h3>오늘 뉴스는 이번 주 흐름과 어떻게 이어지나</h3><ul class="insight" id="wk-ins" style="margin:0;padding-left:18px"></ul>
   <p class="muted" id="wk-ins-note" style="margin:6px 0 0"></p></div>
  <div class="card" style="margin-bottom:14px"><h3>흐름 타임라인 <span class="muted">— 이어진 날짜를 가로 막대로, 칸 숫자는 그날 화제도</span></h3>
@@ -995,25 +1016,14 @@ __DEMO__
  <div class="card" style="margin-bottom:14px"><h3>이번 주 가장 임팩트 있는 흐름</h3><div id="wk-top"></div>
   <p class="muted" style="margin:8px 0 0">임팩트 = 다룬 매체 수 × 2 + 이어진 날 수 × 4 + 하루 최고 화제도 × 0.5 · 막대는 날짜별 화제도(진할수록 많이 다룸) ·
   상태: <span class="flow st-새">새 흐름</span><span class="flow st-확대">확대</span><span class="flow st-지속">지속</span><span class="flow st-재부상">재부상</span><span class="flow st-축소">축소</span><span class="flow st-잠잠">잠잠</span></p></div>
- <div class="card"><h3>기업 언급 변화 (오늘 vs 이전 날 평균)</h3><div id="wk-mom"></div></div>
 </section>
 
-<section id="s2"><h2><span class="num">③</span>숫자로 보는 오늘</h2>
- <div class="grid g2">
-  <div class="card"><h3>기업·모델 언급 (이야기 수 기준)</h3><div id="ent" class="chart"></div></div>
-  <div class="card"><h3>분야별 이야기 수</h3><div id="cat" class="chart"></div></div>
- </div>
- <div class="card" style="margin-top:14px"><h3>최근 7일 기업 언급 히트맵 <span class="muted">— 진할수록 많이 다룸 (이야기 수)</span></h3>
+<section id="s2"><h2><span class="num">⑤</span>숫자로 보는 오늘</h2>
+ <div class="card"><h3>기업 언급 — 최근 7일과 오늘 변화 <span class="muted">— 진할수록 많이 다룸 (이야기 수) · 변화 = 오늘 − 이전 날 평균</span></h3>
   <div style="overflow-x:auto"><table class="heat" id="heat"></table></div>
   <div class="muted" id="trend-legend"></div></div>
+ <div class="card" style="margin-top:14px"><h3>분야별 이야기 수</h3><div id="cat" class="chart"></div></div>
 </section>
-
-<section id="s3"><h2><span class="num">④</span>분야별 뉴스</h2>
- <div class="card"><div class="tabs" id="tabs"></div><div id="catlist"></div></div>
-</section>
-
-<section id="s4"><h2><span class="num">⑤</span>공식 발표 (기업 블로그)</h2><div class="card" id="official"></div>
- <div class="card" style="margin-top:14px"><h3>오늘의 논문 <span class="muted">— Hugging Face Daily Papers, 추천 많은 순 (최근 3일)</span></h3><div id="papers"></div></div></section>
 
 <footer>출처: Google News(허용 매체만 — KBS·MBC·SBS·JTBC·YTN, 조선·중앙·동아·한겨레·경향, 전자신문·ZDNet Korea·블로터·디지털데일리·디지털투데이·연합뉴스 포함), AI타임스, TechCrunch, MIT Technology Review, The Verge, Ars Technica, VentureBeat, The Decoder,
  GeekNews(AI 관련 글만), Hacker News(100점 이상), Simon Willison 블로그,
@@ -1036,8 +1046,7 @@ const L=(x={})=>Object.assign({paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(
  xaxis:{gridcolor:C.grid,zeroline:false},yaxis:{gridcolor:'rgba(0,0,0,0)',automargin:true}},x);
 
 // ① tiles / brief / top
-const tiles=[['기사',D.n_articles],['이야기(묶음)',D.n_stories],['새 이야기',D.n_new],['공식 발표(7일)',D.n_official]];
-document.getElementById('tiles').innerHTML=tiles.map(([l,v])=>`<div class="tile"><div class="lab">${l}</div><div class="val">${v}</div></div>`).join('');
+document.getElementById('counts').textContent=`기사 ${D.n_articles}건 → 이야기 ${D.n_stories}개 · 새 이야기 ${D.n_new}개`;
 if(D.brief&&D.brief.length){document.getElementById('brief-card').style.display='block';
  document.getElementById('brief').innerHTML=D.brief.map(b=>`<li>${esc(b)}</li>`).join('');}
 function story(c,i){
@@ -1089,17 +1098,9 @@ document.getElementById('top').innerHTML=D.top.map((c,i)=>story(c,i)).join('')||
     <span class="strip">${strip}</span></div>
    <div class="sum">${esc(t.note)} · 임팩트 ${t.impact}</div>
    ${t.links.length?`<div class="more">이어진 기사: ${t.links.slice(0,3).map(o=>`<a href="${esc(o.link)}" target="_blank" rel="noopener">${md(o.date)} ${esc(o.source)}</a>`).join(' · ')}</div>`:''}</div>`;}).join('');
- const M=W.momentum||[];
- document.getElementById('wk-mom').innerHTML=M.length?`<table class="mom"><tr><th>기업</th><th>오늘</th><th>이전 평균</th><th>변화</th></tr>${
-  M.map(m=>`<tr><td>${esc(m.name)}</td><td>${m.today}</td><td>${m.avg}</td><td class="${m.delta>0?'up':m.delta<0?'down':''}">${m.delta>0?'▲ +':m.delta<0?'▼ ':''}${m.delta}</td></tr>`).join('')}</table>`
-  :'<p class="muted">비교할 지난 기록이 아직 없습니다.</p>';
 })();
 
 // ③ charts (단일 색: 크기 비교)
-const ent=[...D.entities].slice(0,12).reverse();
-Plotly.newPlot('ent',[{type:'bar',orientation:'h',y:ent.map(e=>e[0]),x:ent.map(e=>e[1]),marker:{color:C.accent},width:0.6,
- text:ent.map(e=>e[1]),textposition:'outside',cliponaxis:false,textfont:{color:C.sub,size:11},hovertemplate:'%{y}: %{x}건<extra></extra>'}],
- L({xaxis:{gridcolor:C.grid,zeroline:false,dtick:Math.max(1,Math.ceil((ent.at(-1)?.[1]||1)/5))}}),cfg);
 const cats=Object.entries(D.categories).reverse();
 Plotly.newPlot('cat',[{type:'bar',orientation:'h',y:cats.map(c=>c[0]),x:cats.map(c=>c[1]),marker:{color:C.accent},width:0.6,
  text:cats.map(c=>c[1]),textposition:'outside',cliponaxis:false,textfont:{color:C.sub,size:11},hovertemplate:'%{y}: %{x}건<extra></extra>'}],L(),cfg);
@@ -1107,10 +1108,13 @@ Plotly.newPlot('cat',[{type:'bar',orientation:'h',y:cats.map(c=>c[0]),x:cats.map
  const H=D.heat||{x:[],rows:[]}, md=d=>d.slice(5).replace('-','/');
  if(!H.rows.length){document.getElementById('heat').innerHTML='<tr><td class="muted">기록이 쌓이면 표시됩니다.</td></tr>';return;}
  const mx=Math.max(1,...H.rows.flatMap(r=>r.vals)), W=['일','월','화','수','목','금','토'];
- document.getElementById('heat').innerHTML='<tr><th></th>'+H.x.map(d=>`<th>${md(d)}<br>${W[new Date(d+'T00:00').getDay()]}</th>`).join('')+'<th>7일</th></tr>'+
+ const MOM=Object.fromEntries((((D.weekly||{}).momentum)||[]).map(m=>[m.name,m]));   // 예전 '기업 언급 변화' 표를 이 열로 합침
+ const momCell=n=>{const m=MOM[n];if(!m||!m.delta)return '<td class="t"></td>';
+  return `<td class="t ${m.delta>0?'up':'down'}" title="오늘 ${m.today} · 이전 평균 ${m.avg}">${m.delta>0?'▲ +':'▼ '}${m.delta}</td>`};
+ document.getElementById('heat').innerHTML='<tr><th></th>'+H.x.map(d=>`<th>${md(d)}<br>${W[new Date(d+'T00:00').getDay()]}</th>`).join('')+'<th>7일</th><th>오늘 변화</th></tr>'+
   H.rows.map(r=>'<tr><td class="n">'+esc(r.name)+'</td>'+r.vals.map((v,k)=>{const p=v?Math.round(12+88*v/mx):0;
    return `<td style="background:${v?`color-mix(in srgb,${C.accent} ${p}%,transparent)`:C.grid+'66'};color:${p>55?'#fff':C.sub}" title="${esc(r.name)} ${md(H.x[k])}: ${v}건">${v||''}</td>`}).join('')+
-   `<td class="t">${r.total}</td></tr>`).join('');
+   `<td class="t">${r.total}</td>${momCell(r.name)}</tr>`).join('');
  document.getElementById('trend-legend').textContent=H.x.length<2?'추이는 매일 쌓이면서 채워집니다.':'같은 이야기는 하루 한 번만 셉니다 · 최근 7일 합계 상위 12곳';
 })();
 

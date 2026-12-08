@@ -56,6 +56,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # 선택(없어도 동작)
           DART_API_KEY: ${{ secrets.DART_API_KEY }}             # 한국 공시(OpenDART) — 3단계에서 사용 예정, 없어도 동작
+          SEC_CONTACT: ${{ secrets.SEC_CONTACT }}               # 선택: 미국 공시(SEC) 요청에 넣을 연락처 "이름 이메일" (없으면 기본값)
         run: |
           python daily_market-brief/market_brief.py --layout site --outdir _site/daily_market-brief \
             ${{ inputs.force && '--force' || '' }}

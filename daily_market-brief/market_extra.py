@@ -62,7 +62,9 @@ ECON = [
 ECON_UNTIL = "2027-12-31"     # 이 날짜가 가까워지면 다음 해 일정을 채워 넣으세요
 SCHEDULE_DAYS = 7
 
-SEC_UA = {"User-Agent": "hanlimy-sinkbig reports hanlimy-sinkbig@users.noreply.github.com", "Accept-Encoding": "gzip, deflate"}
+# SEC 는 연락처(이름 + 이메일)가 든 User-Agent 를 요구함. 저장소 비밀 SEC_CONTACT("이름 이메일")가 있으면 그것을 씀(2026-12: 403 대응)
+SEC_UA = {"User-Agent": os.environ.get("SEC_CONTACT", "").strip() or "hanlimy-sinkbig reports hanlimy-sinkbig@users.noreply.github.com",
+          "Accept-Encoding": "gzip, deflate"}
 # 티커 → SEC CIK (www.sec.gov 의 전체 목록이 막힐 때 씀. 받은 자료의 tickers 로 한 번 더 확인)
 CIK = {"AAPL": 320193, "MSFT": 789019, "NVDA": 1045810, "AVGO": 1730168, "ORCL": 1341439, "AMD": 2488, "CRM": 1108524,
        "ADBE": 796343, "CSCO": 858877, "QCOM": 804328, "MU": 723125, "INTC": 50863, "GOOGL": 1652044, "META": 1326801,
@@ -142,16 +144,28 @@ def sec_filings(get, tickers: dict, days: int = FILING_DAYS) -> list[dict]:
         log(f"SEC 티커 목록 못 받음 → 내장 목록 사용: {str(e)[:80]}")
     fails = []
     cut = (dt.date.today() - dt.timedelta(days=days)).isoformat()
+    # 요청 간격(2026-12): 예전엔 작업 4개가 저마다 0.15초씩 쉬어 합치면 초당 20회를 넘을 수 있었음(SEC 제한 초당 10회, 넘으면 403 차단).
+    # 이제 모든 요청이 한 줄로 서서 0.25초 간격(초당 4회)을 지키고, 403 을 한 번 받으면 차단이 길어지지 않게 남은 요청을 그만둠.
+    import threading
+    gate, state = threading.Lock(), {"next": 0.0, "blocked": False}
 
     def one(t):
         c = cik.get(t.upper().replace(".", "-"))
-        if not c:
+        if not c or state["blocked"]:
+            if c:
+                fails.append("403 차단으로 건너뜀")
             return []
-        time.sleep(0.15)   # SEC 요청 제한(초당 10회) 아래로
+        with gate:
+            wait = state["next"] - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            state["next"] = time.monotonic() + 0.25
         try:
             js = get(f"https://data.sec.gov/submissions/CIK{c:010d}.json", SEC_UA).json()
         except Exception as e:  # noqa: BLE001
             fails.append(str(e)[:80])
+            if "403" in str(e):
+                state["blocked"] = True
             return []
         if js.get("tickers") and t.upper().replace(".", "-") not in [x.upper() for x in js["tickers"]]:
             return []   # CIK 가 다른 회사면 버림

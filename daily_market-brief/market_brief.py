@@ -61,6 +61,7 @@ import market_extra as X  # noqa: E402
 import glossary as G  # noqa: E402
 import feeds as F  # noqa: E402  (_shared/feeds.py)
 import outlets as O  # noqa: E402  (_shared/outlets.py: 허용 매체·출처 등급)
+import scroll10 as S10  # noqa: E402  (긴 목록은 10줄만 보이고 스크롤)
 
 # 시장 전체 뉴스 (2026-12 출처 확대) — (이름, 주소, 시장). 주소가 막히면 그 피드만 비고 '출처 상태'에 표시
 MARKET_FEEDS = [
@@ -1184,7 +1185,7 @@ function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '
    <span class="m">${x.form?esc(x.form)+' · ':''}${esc((x.date||'').slice(5).replace('-','/'))}</span></li>`;}
 (function(){const st=D.extra_status||{};
   const box=(id,arr,key,empty)=>{const el=document.getElementById(id);
-    el.innerHTML=arr.length?`<ul class="fl">${arr.slice(0,25).map(filingLi).join('')}</ul>${arr.length>25?`<p class="muted">외 ${arr.length-25}건</p>`:''}`
+    el.innerHTML=arr.length?`<ul class="fl">${arr.slice(0,80).map(filingLi).join('')}</ul>${arr.length>80?`<p class="muted">외 ${arr.length-80}건</p>`:''}`
      :`<p class="muted">${st[key]==='오류'?'<b>데이터 없음</b> — 오늘은 가져오지 못했습니다.':st[key]==='키 없음'?'OpenDART 인증키(DART_API_KEY)가 연결되면 표시됩니다.':empty}</p>`;};
   box('sec',D.sec||[],'SEC','최근 3일 주요 공시가 없습니다.');
   box('dart',D.dart||[],'DART','최근 3일 공시가 없습니다.');
@@ -1323,6 +1324,9 @@ def main(argv=None):
 
     suffix = "_demo" if args.demo else ""
     page = O.decorate(NR.inject_banner(render(data), state_dir=outdir))
+    # 10줄만 보이고 나머지는 스크롤: 용어 정리, 주요 공시(미국·한국), 시장 뉴스, 종목별 뉴스·공시
+    page = S10.inject(page, [("#gloss .gbody", ".gl li"), ("#sec .fl", "li"), ("#dart .fl", "li"),
+                             ("#mn-KR .news", "li"), ("#mn-US .news", "li"), ("#stock-news .news", "li"), ("#stock-news .fl", "li")])
     if args.layout == "site":
         dated = save_site(outdir, data, page, now, suffix, not args.no_pdf, args.keep_days)
     else:

@@ -156,5 +156,5 @@ def render_html() -> str:
     return (f'<details class="card gloss" id="gloss" style="margin-bottom:14px">'
             f'<summary><h3>용어 정리 <span class="muted">— 약자·어려운 말 쉽게 풀이 {count()}개 · 눌러서 펼치기</span></h3></summary>'
             f'<div class="gtop"><input type="search" id="gq" placeholder="용어 찾기 (예: FOMC, 금리)" aria-label="용어 찾기">'
-            f'<div id="gtoday"></div></div>{"".join(parts)}'
+            f'<div id="gtoday"></div></div><div class="gbody">{"".join(parts)}</div>'
             f'<p class="legend-note">오늘 = 오늘 뉴스 제목·공시·일정에 나온 용어</p></details>')

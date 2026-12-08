@@ -35,6 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
 import outlets as O  # noqa: E402  (허용 매체·출처 등급)
+import scroll10 as S10  # noqa: E402  (긴 목록은 10줄만 보이고 스크롤)
 
 # 교육 전문 매체 (2026-12 출처 확대) — 최근 7일 기사 중 분야 검색어(E.NEWS_QUERIES)에 맞는 제목을 각 분야에 더함
 _EDU_Q = " (입시 OR 대입 OR 수능 OR 의대 OR 고교학점제 OR 영재학교 OR 과학고 OR 자사고)"
@@ -771,6 +772,8 @@ def main(argv=None):
     wd = WEEKDAY[now.weekday()]
     sfx = "_demo" if a.demo else ""
     page = O.decorate(NR.inject_banner(render_html(d, a.demo), state_dir=out))
+    # 10줄만 보이고 나머지는 스크롤: 공식 발표, 입시 일정 표, 대학별 의대 정원 표, 분야별 뉴스, 맨 아래 출처 목록
+    page = S10.inject(page, [("#press", "li"), ("#evtbl", "tr"), ("#quota-univ", "tr"), ("#news .news", "li"), ("#sources", "li")])
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{sfx}.html"
     dated.write_text(page, encoding="utf-8")

@@ -39,6 +39,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
 import feeds as F  # noqa: E402
 import outlets as O  # noqa: E402  (허용 매체·출처 등급)
+import scroll10 as S10  # noqa: E402  (긴 목록은 10줄만 보이고 스크롤)
 
 try:
     import requests
@@ -1446,6 +1447,8 @@ def main(argv=None):
     wd = WEEKDAY[now.weekday()]
     suffix = "_demo" if args.demo else ""
     page = O.decorate(NR.inject_banner(render_html(data, args.demo), state_dir=out))
+    # 10줄만 보이고 나머지는 스크롤: 분야별 뉴스, 공식 발표, 오늘의 논문, 오늘의 핵심
+    page = S10.inject(page, [("#catlist", ".story"), ("#official", ".story"), ("#papers", ".paper"), ("#top", ".story")])
     (out / "index.html").write_text(page, encoding="utf-8")
     dated = out / "archive" / f"{now:%Y-%m-%d}_{wd}{suffix}.html"
     dated.write_text(page, encoding="utf-8")

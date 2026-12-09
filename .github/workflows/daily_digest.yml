@@ -99,6 +99,15 @@ jobs:
           OUTCOME_DAILY_MEAL_PLAN: ${{ steps.meal.outcome }}
         run: python daily_digest/digest.py --site _site
 
+      - name: 📄 PDF — 웹페이지를 그대로 인쇄 (모든 탭)
+        id: pdf
+        continue-on-error: true     # 실패한 탭은 생성기가 만든 예전 방식 PDF를 그대로 둡니다
+        timeout-minutes: 15
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium
+          python daily_digest/print_pdf.py --site _site
+
       - name: GitHub Pages 게시 (gh-pages, 이력 없이 덮어쓰기)
         uses: peaceiris/actions-gh-pages@v4
         with:
@@ -113,6 +122,6 @@ jobs:
       - name: 실패한 리포트 알림
         if: contains(join(steps.*.outcome, ','), 'failure')
         run: |
-          echo "market=${{ steps.market.outcome }} ai=${{ steps.ai.outcome }} edu=${{ steps.edu.outcome }} baseball=${{ steps.baseball.outcome }} meal=${{ steps.meal.outcome }}"
+          echo "market=${{ steps.market.outcome }} ai=${{ steps.ai.outcome }} edu=${{ steps.edu.outcome }} baseball=${{ steps.baseball.outcome }} meal=${{ steps.meal.outcome }} pdf=${{ steps.pdf.outcome }}"
           echo "::error::일부 리포트 생성에 실패했습니다(해당 탭은 마지막 리포트 표시). 위 단계 로그를 확인하세요."
           exit 1

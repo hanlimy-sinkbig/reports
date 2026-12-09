@@ -100,8 +100,15 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
 .top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+/* 사이트 전환 "데일리 리포트 | 리서치" (리서치 저장소 index.html 과 같은 모양) */
+.site{display:flex;align-items:baseline;gap:8px}
+.site .cur{color:var(--fg)}
+.top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
+.top .site a:hover,.top .site a:active{color:var(--fg)}
+.site .bar{color:var(--line);font-weight:400}
+@media print{.site{display:none}}
 @media (max-width:480px){.top .date{display:none}}
-.top .date{color:var(--sub);font-size:13px}
+.top .date{color:var(--sub);font-size:13px;margin-left:8px}
 .top .sp{flex:1}
 .top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
 nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
@@ -121,10 +128,9 @@ iframe.on{visibility:visible;z-index:1}
 </style></head>
 <body>
 <header>
-  <div class="top"><h1>데일리 리포트</h1><span class="date" id="today"></span><span class="sp"></span>
+  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a></h1><span class="date" id="today"></span><span class="sp"></span>
     <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
-    <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a>
-    <a href="__RESEARCH__" target="_blank" rel="noopener">리서치 ↗</a></div>
+    <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a></div>
   <nav id="tabs"></nav>
 </header>
 <main id="main"></main>

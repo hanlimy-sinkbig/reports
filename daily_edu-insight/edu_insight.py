@@ -232,14 +232,14 @@ HTML = r"""<!DOCTYPE html>
 :root{--surface-0:#f4f3f0;--surface-1:#fcfcfb;--border:#e3e2dd;--text-primary:#0b0b0b;--text-secondary:#52514e;--text-muted:#85847f;
  --grid:#ebeae6;--accent:#2a78d6;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;
  --warn-bg:#fdf1e8;--warn-bd:#f2c7a6;--info-bg:#eaf2fc;--info-bd:#b9d3f3;--good-bg:#e7f6ef;--good-bd:#a9dcc4}
-@media (prefers-color-scheme: dark){:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;--text-secondary:#c3c2b7;
+@media not print{:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;--text-secondary:#c3c2b7;
  --text-muted:#8d8c84;--grid:#2a2a27;--accent:#3987e5;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;
  --warn-bg:#2e2119;--warn-bd:#5a3a24;--info-bg:#18243a;--info-bd:#2b4468;--good-bg:#15291f;--good-bd:#265a41}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-0);color:var(--text-primary);line-height:1.6;font-size:15px;
  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:24px;margin:0 0 4px}.meta{color:var(--text-secondary);font-size:13px}
+h1{font-size:24px;margin:0 0 4px}.meta{color:var(--text-secondary);font-size:13px}.meta a{color:var(--text-secondary)}
 nav{position:sticky;top:0;z-index:5;background:var(--surface-0);padding:10px 0;margin:8px 0 6px;display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border)}
 nav a{white-space:nowrap;text-decoration:none;color:var(--text-secondary);font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1)}
 section{margin-top:28px} h2{font-size:19px;margin:0 0 12px} h2 .num{color:var(--accent);margin-right:6px} h3{font-size:16px;margin:0 0 8px}
@@ -248,7 +248,7 @@ section{margin-top:28px} h2{font-size:19px;margin:0 0 12px} h2 .num{color:var(--
 .g3{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
 .kp{border-radius:12px;padding:12px 14px;border:1px solid}
 .kp.warn{background:var(--warn-bg);border-color:var(--warn-bd)}.kp.info{background:var(--info-bg);border-color:var(--info-bd)}.kp.good{background:var(--good-bg);border-color:var(--good-bd)}
-.kp b{display:block;margin-bottom:4px}.kp .tag{font-size:11.5px;font-weight:700;margin-right:6px}
+.kp b{display:block;margin-bottom:4px}.kp .tag{font-size:12px;font-weight:700;margin-right:6px}
 .kp p{margin:0;font-size:14px;color:var(--text-secondary)}
 .tl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
 .tl > div{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:13px}
@@ -258,12 +258,12 @@ th,td{padding:8px;border-bottom:1px solid var(--border);text-align:left;vertical
 th{color:var(--text-secondary);font-weight:600;font-size:12.5px;white-space:nowrap}
 .tbl{overflow-x:auto}
 table.num th,table.num td{text-align:right;white-space:nowrap;padding:6px 5px}table.num th:first-child,table.num td:first-child{text-align:left}
-table.num td small{color:var(--s2);font-size:11px;margin-left:2px}table.num tr.sum td{font-weight:700;border-top:2px solid var(--border)}
+table.num td small{color:var(--s2);font-size:12px;margin-left:2px}table.num tr.sum td{font-weight:700;border-top:2px solid var(--border)}
 table.num .l{text-align:left}table.num tr.grp td{color:var(--text-muted);font-size:12px;text-align:left;padding-top:10px}
 .stars{color:var(--accent);letter-spacing:1px;white-space:nowrap}
 .chart{width:100%;height:330px}
 ul.tight{margin:0;padding-left:18px} ul.tight li{margin:4px 0}
-.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:4px}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:4px}
 .news li{padding:6px 0;border-bottom:1px solid var(--border);list-style:none}.news{margin:0;padding:0}
 .news a{color:var(--text-primary);text-decoration:none}.news a:hover{text-decoration:underline}
 .src{color:var(--text-muted);font-size:12px;margin-left:6px}
@@ -280,12 +280,12 @@ footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 .klg{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--text-secondary);margin:6px 0}
 .klg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
 table.ev td.d{white-space:nowrap;font-variant-numeric:tabular-nums}table.ev td.dd2{white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
-table.ev tr.past td{color:var(--text-muted)}table.ev .ap{font-size:11.5px;color:var(--text-muted)}
+table.ev tr.past td{color:var(--text-muted)}table.ev .ap{font-size:12px;color:var(--text-muted)}
 .press li{padding:7px 0;border-bottom:1px solid var(--border);list-style:none;display:flex;gap:8px;align-items:baseline}.press{margin:0;padding:0}
 .press a{color:var(--text-primary);text-decoration:none;flex:1}.press a:hover{text-decoration:underline}
 .press .d{color:var(--text-muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.press .new{font-size:11px;font-weight:700;color:var(--s2);margin-right:4px}
-.press .kw{font-size:11px;color:var(--text-muted);white-space:nowrap}
+.press .new{font-size:12px;font-weight:700;color:var(--s2);margin-right:4px}
+.press .kw{font-size:12px;color:var(--text-muted);white-space:nowrap}
 footer a{color:var(--text-muted)}
 .refhead{margin:34px 0 0;font-size:13px;color:var(--text-secondary)}.refhead a{color:var(--text-secondary)}
 details.fold>summary{cursor:pointer;padding:12px 16px;background:var(--surface-1);border:1px solid var(--border);border-radius:14px}
@@ -293,7 +293,7 @@ details.fold>summary h2{display:inline;font-size:16px;margin:0}details.fold[open
 section:has(>details.fold){margin-top:10px}
 </style></head><body><div class="wrap">
 <header><h1>교육·입시 인사이트</h1>
-<div class="meta">생성 __GENERATED__ · 정리 데이터 기준일 __UPDATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></header>
+<div class="meta">생성 __GENERATED__ · 정리 데이터 기준일 __UPDATED__ · 매일 갱신<span class="toplinks"> · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></span></div></header>
 __DEMO__
 <div id="stale"></div>
 <nav><a href="#s1">① 핵심 요약</a><a href="#s7">② 공식 발표</a><a href="#s8">③ 이번 주 뉴스</a><a href="#s2">④ 의대 정원·합격선</a><a href="#s3">⑤ 반도체 계약학과</a><a href="#s4">⑥ 고교 선택</a><a href="#s5">⑦ 대학</a><a href="#s6">⑧ 진로 조언</a></nav>
@@ -546,203 +546,6 @@ def render_html(d: dict, demo: bool) -> str:
             .replace("__UPDATED__", d["updated"]))
 
 
-# ---------------------------------------------------------------- PDF
-def render_pdf(d: dict, path: Path) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib import font_manager
-    from matplotlib.backends.backend_pdf import PdfPages
-
-    have = {f.name for f in font_manager.fontManager.ttflist}
-    for nm in ("Apple SD Gothic Neo", "AppleGothic", "Malgun Gothic", "Noto Sans CJK KR", "NanumGothic"):
-        if nm in have:
-            plt.rcParams["font.family"] = nm
-            break
-    plt.rcParams.update({"axes.unicode_minus": False, "font.size": 8.5, "axes.spines.top": False,
-                         "axes.spines.right": False, "axes.edgecolor": "#e6e5e0"})
-    TEXT, SUB, MUTED, S1, S2, S3 = "#0b0b0b", "#52514e", "#85847f", "#2a78d6", "#eb6834", "#1baf7a"
-    KC = {"warn": S2, "info": S1, "good": S3}
-
-    def wrap(t, w):
-        out, cur, n = [], "", 0
-        for ch in t:
-            cw = 2 if ord(ch) > 0x2000 else 1
-            if n + cw > w and cur:
-                out.append(cur); cur, n = "", 0
-            cur += ch; n += cw
-        return out + ([cur] if cur else [])
-
-    class Page:
-        def __init__(s, pdf, title, pno):
-            s.pdf, s.fig, s.y = pdf, plt.figure(figsize=(8.27, 11.69)), 0.905
-            s.fig.text(0.06, 0.965, title, fontsize=15, fontweight="bold", color=TEXT, va="top")
-            s.fig.text(0.06, 0.94, f"생성 {d['generated']} · 정리 기준일 {d['updated']} · 수치는 보도 기준, 공식 요강으로 확인",
-                       fontsize=7.5, color=SUB, va="top")
-            s.fig.text(0.94, 0.02, str(pno), fontsize=7, color=MUTED, ha="right")
-            s.fig.text(0.06, 0.02, "daily_edu-insight · 일반 정보 정리이며 개별 진학 상담을 대신하지 않습니다", fontsize=6.5, color=MUTED)
-
-        def t(s, txt, size=8.5, color=TEXT, bold=False, ind=0.0, lh=0.0155, w=104, url=None):
-            for k, part in enumerate(wrap(txt, w)):
-                o = s.fig.text(0.06 + ind, s.y, part, fontsize=size, color=color, va="top", fontweight="bold" if bold else "normal")
-                if url:
-                    o.set_url(url)
-                s.y -= lh
-
-        def close(s):
-            s.pdf.savefig(s.fig); plt.close(s.fig)
-
-    with PdfPages(path) as pdf:
-        pno = 1
-        pg = Page(pdf, f"교육·입시 인사이트 · {d['today']}", pno)
-        if d.get("fails"):
-            pg.t("※ 데이터 없음(3번 재시도 후 실패): " + ", ".join(d["fails"]), 8, "#a15c00", bold=True)
-            pg.y -= 0.006
-        pg.t("① 핵심 요약 — 2031학년도 대입 학생 기준", 10.5, bold=True)
-        for title, body, k in d["key_points"]:
-            pg.t("■ " + title, 9, KC[k], bold=True)
-            pg.t(body, 8, SUB, ind=0.02, lh=0.0145, w=100)
-            pg.y -= 0.004
-        pg.y -= 0.006
-        if d["stale_days"] > d["stale_limit"]:
-            pg.t(f"※ 정리 데이터가 {d['stale_days']}일 전({d['updated']}) 기준 — 기준일 이후 입시 관련 공식 발표 {d['press']['since_updated']}건", 8, "#a15c00", bold=True)
-        pg.t("다가오는 일정 (D-day)", 10, bold=True)
-        KCOL = {"hs": S1, "univ": S2, "school": S3}
-        for e in [e for e in d["events"] if e["dday"] >= 0][:7]:
-            dd = "D-day" if e["dday"] == 0 else f"D-{e['dday']:,}"
-            pg.t(f"{dd:>8}  {e['date']} ({e['grade']})  {e['label']}" + (f"  · {e['basis']}" if e["approx"] else ""),
-                 8.2, KCOL[e["kind"]], ind=0.01, lh=0.0148)
-        pg.y -= 0.01
-        h = 0.2
-        ax = pg.fig.add_axes([0.08, pg.y - h, 0.38, h - 0.03])
-        Q = d["quota"]
-        ax.bar(Q["x"], Q["base"], color=S1, label="기존 정원", edgecolor="white", linewidth=1.5)
-        ax.bar(Q["x"], Q["regional"], bottom=Q["base"], color=S2, label="지역의사 증원", edgecolor="white", linewidth=1.5)
-        for x, b, r in zip(Q["x"], Q["base"], Q["regional"]):
-            if r:
-                ax.text(x, b + r + 40, f"+{r}", ha="center", fontsize=7, color=SUB)
-        ax.set_ylim(0, 4300); ax.set_title("의대 정원 계획(명)", loc="left", fontsize=9)
-        ax.legend(fontsize=6.5, frameon=False, loc="upper left", ncol=2); ax.tick_params(labelsize=7)
-        ax2 = pg.fig.add_axes([0.66, pg.y - h, 0.29, h - 0.03])
-        cuts = sorted(d["cuts"], key=lambda c: c[1])
-        ax2.barh([c[0] for c in cuts], [c[1] for c in cuts], color=[{"med": S1, "semi": S2, "eng": S3}[c[2]] for c in cuts], height=0.6)
-        ax2.set_xlim(93, 100); ax2.set_title("2026 정시 70%컷(백분위)", loc="left", fontsize=9); ax2.tick_params(labelsize=6.5)
-        pg.close()
-
-        pno += 1
-        pg = Page(pdf, "② 의대 정원 — 권역·주요 대학 (2026~2031학년도)", pno)
-        MT = d["med_table"]
-        cols = [0.27 + i * 0.115 for i in range(len(MT["years"]))]
-
-        def row(name, vals, inc, bold=False, color=TEXT):
-            pg.fig.text(0.06, pg.y, name, fontsize=8.2, color=color, weight="bold" if bold else "normal", va="top")
-            for x, v, i in zip(cols, vals, inc):
-                pg.fig.text(x + 0.07, pg.y, f"{v:,}" + (f" (+{i})" if i else ""), fontsize=8.2, color=color,
-                            weight="bold" if bold else "normal", va="top", ha="right")
-            pg.y -= 0.019
-
-        for title, rows in (("권역별 의대 정원(명)", MT["regions"]), ("주요 대학 의대 정원(명)", MT["univs"])):
-            pg.t(title, 10, bold=True)
-            for x, y in zip(cols, MT["years"]):
-                pg.fig.text(x + 0.07, pg.y, y, fontsize=8, color=SUB, va="top", ha="right", weight="bold")
-            pg.y -= 0.019
-            last = ""
-            for r in rows:
-                if r.get("group") and r["group"] != last:
-                    pg.t(r["group"], 7.8, MUTED, bold=True); last = r["group"]
-                row(r["name"], r["vals"], r["inc"], bold=r.get("sum", False))
-            pg.y -= 0.012
-        pg.t(MT["note"], 7.6, SUB, lh=0.0138, w=110)
-        pg.close()
-
-        pno += 1
-        pg = Page(pdf, "③ 반도체 계약학과 — 정원과 합격선", pno)
-        SM = d["semi"]; T = d["semi_trend"]
-        h = 0.24
-        ax = pg.fig.add_axes([0.17, pg.y - h, 0.3, h - 0.02])
-        sm = sorted(SM, key=lambda r: r["m27"])
-        lab = [("[삼] " if r["corp"] == "삼성전자" else "[SK] ") + r["short"] for r in sm]
-        ax.barh(lab, [r["m27"] - r["j27"] for r in sm], color=S1, label="수시", height=0.6)
-        ax.barh(lab, [r["j27"] for r in sm], left=[r["m27"] - r["j27"] for r in sm], color=S2, label="정시", height=0.6)
-        for i, r in enumerate(sm):
-            ax.text(r["m27"] + 2, i, f"{r['m27']}", va="center", fontsize=6.5, color=SUB)
-        ax.set_xlim(0, 115); ax.set_title("2027 모집인원(명)", loc="left", fontsize=9); ax.tick_params(labelsize=6.5)
-        ax.legend(fontsize=6.5, frameon=False, loc="lower right")
-        ax2 = pg.fig.add_axes([0.6, pg.y - h, 0.35, h - 0.02])
-        for key, lb, col, ls in (("med_local", "지방권 의대 평균", S1, "-"), ("semi", "반도체 5개교 평균", S2, "-"), ("korea", "고려대 반도체공", S3, ":")):
-            pts = [(i, v) for i, v in enumerate(T[key]) if v is not None]
-            ax2.plot([p[0] for p in pts], [p[1] for p in pts], ls, color=col, marker="o", ms=3, label=lb)
-        ax2.set_xticks(range(len(T["x"]))); ax2.set_xticklabels(T["x"])
-        ax2.set_ylim(93.5, 99); ax2.set_title("정시 70%컷 추이(백분위 평균)", loc="left", fontsize=9)
-        ax2.tick_params(labelsize=6.5); ax2.legend(fontsize=6, frameon=False, loc="lower right")
-        pg.y -= h + 0.035
-        pg.t("학과별 (2026 → 2027 모집 · 2027 정시 · 2026 정시 70%컷 · 2027 수시 경쟁률 · 2028 계획)", 9.5, bold=True)
-        for r in SM:
-            pg.t(f"{r['name']} [{r['corp']}]  {r['m26']}→{r['m27']}명 · 정시 {r['j27'] or '없음'} · 70%컷 {r['cut26'] or '비공개'} · 수시 {r['rate27']} · 2028: {r['y28']}",
-                 7.8, ind=0.01, lh=0.0145, w=118)
-        pg.y -= 0.006
-        pg.t("수시 합격선·경쟁률", 9.5, bold=True)
-        for a, b, c in d["semi_susi"]:
-            pg.t(f"{a}: {b} ({c})", 7.8, SUB, ind=0.01, lh=0.0145)
-        pg.y -= 0.006
-        pg.t(d["semi_note"], 7.6, SUB, lh=0.0138, w=110)
-        pg.close()
-
-        pno += 1
-        pg = Page(pdf, "④ 고교 선택 · ⑤ 대학", pno)
-        pg.t("고교 유형 비교 (의대 지망 기준, 적합도 ★5)", 10.5, bold=True)
-        for s in d["school_types"]:
-            pg.t(f"{s['type']}  {'★' * s['fit']}{'☆' * (5 - s['fit'])}  · {s['when']} · {s['rate']}", 8.8, bold=True)
-            pg.t("장점: " + s["pros"], 7.8, SUB, ind=0.02, lh=0.014, w=102)
-            pg.t("유의: " + s["cons"], 7.8, SUB, ind=0.02, lh=0.014, w=102)
-            pg.y -= 0.004
-        pg.t("영재학교 2027 모집: " + ", ".join(f"{n} {c}" for n, c in d["gifted"]) + f" · 경쟁률 {d['gifted_rate']['y'][-1]}:1", 7.8, ind=0.0, w=110)
-        pg.t("서울 과학고: " + " / ".join(f"{n} {t}" for n, t in d["science_seoul"]) + " · " + d["science_note"], 7.8, w=110)
-        pg.t("자사고(2026): " + " / ".join(f"{n} {t}" for n, t in d["jasago"]), 7.8, w=110)
-        pg.y -= 0.012
-        pg.t("대학 — 설카포 · 서성한", 10.5, bold=True)
-        for u in d["univs"]:
-            pg.t(f"{u['name']} ({u['group']}) · {u['med']}", 8.8, bold=True)
-            pg.t("반도체 계약학과: " + u["semi"], 7.8, SUB, ind=0.02, lh=0.014, w=102)
-            pg.t(u["points"], 7.8, SUB, ind=0.02, lh=0.014, w=102)
-            pg.t(u["result"], 7.8, MUTED, ind=0.02, lh=0.014, w=102)
-            pg.y -= 0.003
-        pg.close()
-
-        pno += 1
-        pg = Page(pdf, "⑥ 의대·반도체 지망 학생 조언 · 선택과목", pno)
-        for title, items in d["advice"]:
-            pg.t("■ " + title, 9.5, S1, bold=True)
-            for i in items:
-                pg.t("• " + i, 8, SUB, ind=0.015, lh=0.0145, w=102)
-            pg.y -= 0.006
-        pg.t("선택과목 로드맵 (2022 개정, 의예 지망)", 9.5, S1, bold=True)
-        for g, area, subj, why in d["subjects"]:
-            pg.t(f"{g} · {area}: {subj}", 8.3, bold=True, ind=0.01)
-            pg.t(why, 7.6, MUTED, ind=0.03, lh=0.0138, w=100)
-        pg.close()
-
-        pno += 1
-        pg = Page(pdf, "⑦ 공식 발표 · ⑧ 이번 주 교육 뉴스", pno)
-        pg.t("■ 공식 발표 (교육부·서울시교육청, 입시 관련)", 9.5, S1, bold=True)
-        for x in d["press"]["items"][:10] or [{"title": "아직 모인 발표 없음", "src": "", "date": "", "link": ""}]:
-            pg.t(f"· [{x['src']}] {x['title']}  {x['date'][5:]}", 8, ind=0.01, lh=0.0145, w=104, url=x["link"] or None)
-        pg.y -= 0.01
-        for lab, items in d["news"].items():
-            if pg.y < 0.12:
-                pg.close(); pno += 1; pg = Page(pdf, "⑧ 이번 주 교육 뉴스 (계속)", pno)
-            pg.t(f"■ {lab}", 9.5, S1, bold=True)
-            for n in items[:6] or [{"title": "이번 주 기사 없음", "link": "", "source": "", "date": ""}]:
-                pg.t(f"· {n['title']}  ({n['source']} {n['date']})", 8, ind=0.01, lh=0.0145, w=104, url=n["link"] or None)
-            pg.y -= 0.006
-        pg.y -= 0.01
-        pg.t("출처", 9, bold=True)
-        for t, u in d["sources"]:
-            if pg.y < 0.05:
-                break
-            pg.t("· " + t, 7.2, SUB, lh=0.0125, url=u)
-        pg.close()
-    return path
 
 
 # ---------------------------------------------------------------- 저장
@@ -793,11 +596,7 @@ def main(argv=None):
     dated.write_text(page, encoding="utf-8")
     meta = {"date": now.strftime("%Y-%m-%d"), "weekday": wd, "month": now.strftime("%Y-%m"),
             "pdf_name": f"{now:%m%d}_{wd}{sfx}.pdf", "html_name": dated.name, "generated": d["generated"], "pdf": False}
-    if not a.no_pdf:
-        try:
-            render_pdf(d, out / "latest.pdf"); meta["pdf"] = True
-        except Exception as e:
-            log(f"PDF 실패: {e}")
+    # PDF는 daily_digest/print_pdf.py 가 웹페이지를 인쇄해 latest.pdf 로 만들고 latest.json 의 pdf 를 true 로 바꿉니다.
     (out / "latest.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     cut = (now - dt.timedelta(days=a.keep_days)).strftime("%Y-%m-%d")
     for p in (out / "archive").glob("*.html"):

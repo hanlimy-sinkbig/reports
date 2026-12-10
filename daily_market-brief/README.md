@@ -29,7 +29,7 @@ PDF는 아이패드 단축어 자동화가 받아 아이클라우드 드라이�
 | 지난 PDF | 아이클라우드 드라이브 `reports/daily_market-brief/YYYY-MM/MMDD_요일.pdf` |
 
 ## 실행 일정
-- 매일 06:30 KST 통합 실행(`.github/workflows/daily_digest.yml`, 주말·휴장일은 스스로 건너뜀). GitHub 예약 실행은 늦어질 수 있어 보통 7시 전후 완료.
+- 매일 06:05 KST 통합 실행(`.github/workflows/daily_digest.yml`, 주말·휴장일은 스스로 건너뜀). GitHub 예약 실행은 늦어질 수 있어 보통 7시 전후 완료.
 - 한국·미국이 모두 휴장이라 새 데이터가 없으면 건너뜁니다.
 - 수동 실행: 저장소 **Actions → daily_market-brief → Run workflow** (`force` 체크 시 휴장일에도 생성)
 - 선택: 저장소 Settings → Secrets → Actions 에 `ANTHROPIC_API_KEY` 를 넣으면 종목별 뉴스 요약 한 줄 추가
@@ -50,6 +50,6 @@ python market_brief.py --demo                          # 인터넷 없이 가상
 ## 커스터마이즈
 - 종목 유니버스: `US_UNIVERSE`, `KR_UNIVERSE` / 연관 관계: `CROSS_LINKS`
 - 보관 기간: 워크플로의 실행 명령에 `--keep-days 365` 조정
-- 색상(상승=빨강, 하락=파랑): HTML은 CSS `--up/--down`, PDF는 `brief_pdf.py`의 `UP/DOWN`
+- 색상(상승=빨강, 하락=파랑): HTML은 CSS `--up/--down` (PDF는 웹페이지를 인쇄하므로 같은 색)
 
 무료 데이터(Yahoo Finance·Google News)라 지연·누락이 있을 수 있습니다. 투자 판단 전 원 출처를 확인하세요.

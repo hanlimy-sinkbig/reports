@@ -390,7 +390,7 @@ HTML = r"""<!DOCTYPE html>
 <style>
 :root{--surface-0:#f6f4ef;--surface-1:#fffdf9;--border:#e6e1d6;--text-primary:#1b1a17;--text-secondary:#56534c;--text-muted:#8a867c;
  --accent:#d9622b;--accent-soft:#fbe9df;--home:#2f8f5b;--kit:#2a78d6;--dlv:#c2410c;--today:#fff3c4;--sun:#d1352b;--sat:#2a6fd6}
-@media (prefers-color-scheme: dark){:root{--surface-0:#131211;--surface-1:#1c1b19;--border:#302e2a;--text-primary:#f1efe9;--text-secondary:#c7c3b8;
+@media not print{:root{--surface-0:#131211;--surface-1:#1c1b19;--border:#302e2a;--text-primary:#f1efe9;--text-secondary:#c7c3b8;
  --text-muted:#8f8b81;--accent:#ef7a43;--accent-soft:#3a2418;--home:#4cb37c;--kit:#4b93ea;--dlv:#f0774a;--today:#3b3415;--sun:#ff6b5e;--sat:#6aa2ff}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-0);color:var(--text-primary);line-height:1.55;font-size:15px;
@@ -402,13 +402,13 @@ section{margin-top:24px}h2{font-size:19px;margin:0 0 12px}h2 .num{color:var(--ac
 .bigs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:12px}
 .big{display:flex;flex-direction:column;align-items:center;gap:1px;border:1.5px solid var(--border);background:var(--surface-0);color:var(--text-primary);
  border-radius:14px;padding:10px 6px;cursor:pointer;font-family:inherit;text-align:center}
-.big .be{font-size:24px;line-height:1.2}.big b{font-size:15.5px}.big b small{font-weight:400;color:var(--text-muted);font-size:11.5px}
-.big .bd{font-size:11.5px;color:var(--text-secondary);line-height:1.3}
+.big .be{font-size:24px;line-height:1.2}.big b{font-size:15.5px}.big b small{font-weight:400;color:var(--text-muted);font-size:12px}
+.big .bd{font-size:12px;color:var(--text-secondary);line-height:1.3}
 .big.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
 @media (max-width:520px){.big .bd{display:none}.big{padding:8px 4px}}
 .themes{display:flex;flex-wrap:wrap;gap:7px;border-top:1px dashed var(--border);padding-top:12px}
 .th{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer;font-family:inherit}
-.th small{color:var(--text-muted);margin-left:3px;font-size:11.5px}
+.th small{color:var(--text-muted);margin-left:3px;font-size:12px}
 .th:disabled{opacity:.35;cursor:default}
 .allh{display:flex;align-items:center}.allh .muted{font-weight:400;margin-left:8px}
 .allcard{padding:0;overflow:hidden}
@@ -421,7 +421,7 @@ section{margin-top:24px}h2{font-size:19px;margin:0 0 12px}h2 .num{color:var(--ac
 .allopt{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:0 0 8px;font-size:13.5px;color:var(--text-secondary)}
 .allopt select{font-family:inherit;font-size:13.5px;padding:4px 6px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
 .allhead,.row{display:grid;grid-template-columns:minmax(120px,1.3fr) 54px 44px 62px 92px minmax(0,3fr);gap:8px;align-items:center}
-.allhead{font-size:11.5px;color:var(--text-muted);padding:4px 8px;border-bottom:1px solid var(--border)}
+.allhead{font-size:12px;color:var(--text-muted);padding:4px 8px;border-bottom:1px solid var(--border)}
 .row{width:100%;text-align:left;border:none;border-bottom:1px solid var(--border);background:none;color:var(--text-primary);padding:7px 8px;font-size:13.5px;font-family:inherit;cursor:pointer}
 .row:hover{background:var(--accent-soft)}
 .row .rn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -453,17 +453,18 @@ details.morepr>summary{cursor:pointer;font-size:13px;color:var(--text-secondary)
 .day.blank{background:transparent;border:none}
 .day.past .dish{opacity:.5}.day .dish.ate{opacity:1;background:var(--accent-soft);border-color:transparent;border-left:3px solid var(--text-secondary)}
 .ate-s{display:block;font-size:12px;line-height:1.3;padding:3px 5px;border-radius:7px;background:var(--accent-soft);color:var(--text-secondary);border-left:3px solid var(--text-secondary)}
-.atel{font-size:11px;color:var(--text-muted);padding:0 3px}
+.atel{font-size:12px;color:var(--text-muted);padding:0 3px}
 .logbox{font-size:13px;line-height:1.7;background:var(--surface-0);border:1px dashed var(--border);border-radius:12px;padding:8px 12px;margin-bottom:12px;color:var(--text-secondary)}
 .logbox b{color:var(--text-primary)}.day.today{background:var(--today);border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;opacity:1}
 .dn{font-size:12.5px;font-weight:700;padding:0 3px}.dn.sun{color:var(--sun)}.dn.sat{color:var(--sat)}.dn .w{display:none}
 .dish{display:flex;align-items:flex-start;gap:3px;width:100%;text-align:left;border:1px solid var(--border);background:var(--surface-0);color:var(--text-primary);
  border-radius:7px;padding:3px 5px;font-size:12px;line-height:1.3;cursor:pointer;font-family:inherit;word-break:keep-all}
+.dish{min-height:36px}
 .dish:hover{border-color:var(--accent)}
 .dish .m{flex:none}.dish .nm{flex:1;min-width:0}
-.lv{flex:none;margin-left:auto;font-size:10.5px;font-weight:600;line-height:1;padding:3px 5px;border-radius:999px;white-space:nowrap;align-self:center}
+.lv{flex:none;margin-left:auto;font-size:12px;font-weight:600;line-height:1;padding:3px 5px;border-radius:999px;white-space:nowrap;align-self:center}
 .lv0{background:#e3f4ea;color:#1f7a49}.lv1{background:#fdf0d5;color:#9a6200}.lv2{background:#fde2df;color:#b3261e}
-@media (prefers-color-scheme: dark){.lv0{background:#1d3a2a;color:#7fd3a4}.lv1{background:#3d2f12;color:#f0c46a}.lv2{background:#45201d;color:#ff9b91}}
+@media not print{.lv0{background:#1d3a2a;color:#7fd3a4}.lv1{background:#3d2f12;color:#f0c46a}.lv2{background:#45201d;color:#ff9b91}}
 .dish{align-items:center}.dish.m0{border-left:3px solid var(--home)}.dish.m1{border-left:3px solid var(--kit)}.dish.m2{border-left:3px solid var(--dlv)}
 .empty{font-size:12px;color:var(--text-muted);padding:4px}
 @media (max-width:720px){
@@ -481,7 +482,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .mh{position:sticky;top:0;background:var(--surface-1);padding:14px 16px 10px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;gap:10px}
 .mh h3{margin:0;font-size:19px}.mh .x{border:none;background:none;font-size:24px;line-height:1;cursor:pointer;color:var(--text-secondary)}
 .mb{padding:12px 16px 18px;overflow:auto}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.tags span{font-size:11.5px;border:1px solid var(--border);border-radius:999px;padding:0 7px;color:var(--text-secondary)}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.tags span{font-size:12px;border:1px solid var(--border);border-radius:999px;padding:0 7px;color:var(--text-secondary)}
 .blk{border:1px solid var(--border);border-radius:12px;padding:12px;margin-top:12px}
 .blk h4{margin:0 0 8px;font-size:15.5px}.blk.main{border-color:var(--accent);background:var(--accent-soft)}
 .blk ol{margin:6px 0 0;padding-left:20px}.blk li{margin:3px 0}
@@ -492,9 +493,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));align-items:start}
 .card h3{font-size:16px;margin:0 0 10px}
 .pr{display:grid;grid-template-columns:minmax(64px,auto) 1fr auto;gap:2px 10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--border)}
-.pr:last-child{border-bottom:none}.pr b{font-size:14.5px}.pr .u{font-size:11.5px;color:var(--text-muted)}
+.pr:last-child{border-bottom:none}.pr b{font-size:14.5px}.pr .u{font-size:12px;color:var(--text-muted)}
 .pr .c{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}.pr .c.dn2{color:var(--home)}.pr .c.up2{color:var(--sun)}
-.pr .ds{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}.pr .ds .dish{width:auto;font-size:12px;padding:2px 7px}
+.pr .ds{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px}.pr .ds .dish{width:auto;min-height:32px;font-size:12.5px;padding:2px 9px}
 .pr .sub{font-size:12px;color:var(--text-muted);text-align:right}
 .mixrow{display:grid;grid-template-columns:62px 1fr 34px;gap:8px;align-items:center;margin:6px 0;font-size:12.5px}
 .mixrow .bar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:var(--surface-0)}
@@ -502,10 +503,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .mixrow.cur .w{font-weight:700;color:var(--accent)}
 .mixlg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:8px}.mixlg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
 .mixnote{font-size:12.5px;color:var(--text-secondary);margin-top:8px;line-height:1.6}
-.cheapt{font-size:11.5px;border-radius:999px;padding:0 7px;background:var(--accent-soft);color:var(--home);border:1px solid transparent}
+.cheapt{font-size:12px;border-radius:999px;padding:0 7px;background:var(--accent-soft);color:var(--home);border:1px solid transparent}
 </style></head><body><div class="wrap">
 <header><div><h1>이번달 식단 추천</h1>
-<div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></div>
+<div class="meta">생성 __GENERATED__ · 매일 갱신<span class="toplinks"> · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></span></div></div>
 <div class="regen"><button id="regen">🔄 추천 다시 받기</button><span class="vl" id="vlabel"></span><button id="vreset" hidden>처음 추천으로</button></div></header>
 __DEMO__
 <nav><a href="#s0">① 오늘</a><a href="#s1">② 테마</a><a href="#s2">③ 식단 달력</a><a href="#s3">④ 음식 뉴스</a><a href="#sall">⑤ 전체 음식</a><a href="#s4">⑥ 식사 균형</a></nav>
@@ -761,120 +762,6 @@ def render_html(d: dict, demo: bool) -> str:
             .replace("__GENERATED__", html.escape(d["generated"])))
 
 
-# ---------------------------------------------------------------- PDF
-def render_pdf(d: dict, now: dt.datetime, path: Path) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib import font_manager
-    from matplotlib.backends.backend_pdf import PdfPages
-    from matplotlib.patches import Rectangle
-
-    have = {f.name for f in font_manager.fontManager.ttflist}
-    for nm in ("Apple SD Gothic Neo", "AppleGothic", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans CJK JP", "NanumGothic"):
-        if nm in have:
-            plt.rcParams["font.family"] = nm
-            break
-    plt.rcParams.update({"axes.unicode_minus": False})
-    TEXT, SUB, MUTED, ACC = "#1b1a17", "#56534c", "#8a867c", "#d9622b"
-    MC = ["#2f8f5b", "#2a78d6", "#c2410c"]
-    MK = ["", "[조리] ", "[배달] "]
-    ym = now.strftime("%Y-%m")
-    plan = decode(d["plans"][ym]["전체"][0])
-    dishes = d["dishes"]
-    lists = [d["dishes"], d["ready"], d["dlv"]]
-
-    def wrap(t, w):
-        out, cur, n = [], "", 0
-        for ch in t:
-            cw = 2 if ord(ch) > 0x2000 else 1
-            if n + cw > w and cur:
-                out.append(cur); cur, n = "", 0
-            cur += ch; n += cw
-        return out + ([cur] if cur else [])
-
-    with PdfPages(path) as pdf:
-        # 1쪽: 달력 (가로)
-        fig = plt.figure(figsize=(11.69, 8.27))
-        fig.text(0.04, 0.955, f"이번달 식단 추천 · {now.year}년 {now.month}월", fontsize=17, fontweight="bold", color=TEXT, va="top")
-        fig.text(0.04, 0.918, f"생성 {d['generated']} · 하루 3가지(국·찌개 + 메인 + 별미) · 표시 없음=요리  [조리]=밀키트·간편식  [배달]=배달 음식 종류  먹음=식사 기록"
-                 " · 레시피·주문 링크는 웹페이지에서", fontsize=8, color=SUB, va="top")
-        if d.get("fails"):
-            fig.text(0.96, 0.955, "※ 데이터 없음: " + ", ".join(d["fails"]), fontsize=8, color="#a15c00", ha="right", va="top")
-        x0, x1, ytop, ybot = 0.04, 0.96, 0.885, 0.04
-        cw = (x1 - x0) / 7
-        first = (dt.date(now.year, now.month, 1).weekday() + 1) % 7      # 일요일 시작
-        nd = calendar.monthrange(now.year, now.month)[1]
-        rows = (first + nd + 6) // 7
-        hh = 0.03
-        rh = (ytop - hh - ybot) / rows
-        for i, w in enumerate("일월화수목금토"):
-            fig.text(x0 + cw * (i + 0.5), ytop - 0.006, w, fontsize=10, fontweight="bold", ha="center", va="top",
-                     color="#d1352b" if i == 0 else "#2a6fd6" if i == 6 else SUB)
-        for day in range(1, nd + 1):
-            pos = first + day - 1
-            r, c = divmod(pos, 7)
-            cx, cy = x0 + c * cw, ytop - hh - (r + 1) * rh
-            today = day == now.day
-            fig.add_artist(Rectangle((cx + 0.002, cy + 0.003), cw - 0.004, rh - 0.006, transform=fig.transFigure,
-                                     facecolor="#fff3c4" if today else "#fffdf9", edgecolor=ACC if today else "#d8d2c4", lw=1.2 if today else 0.6))
-            fig.text(cx + 0.007, cy + rh - 0.011, str(day) + (" 오늘" if today else ""), fontsize=8.5, fontweight="bold", va="top",
-                     color="#d1352b" if c == 0 else "#2a6fd6" if c == 6 else TEXT)
-            yy = cy + rh - 0.034
-            ate = d.get("log", {}).get(f"{ym}-{day:02d}")
-            if ate:
-                for k, part in enumerate(wrap("먹음: " + ", ".join(t for t, _ in ate), 22)[:3]):
-                    fig.text(cx + 0.008, yy, part, fontsize=6.6, va="top", color=SUB, fontweight="bold")
-                    yy -= 0.0165
-            for i, m in ([] if ate and day < now.day else (plan[day - 1] if day - 1 < len(plan) else [])):
-                for k, part in enumerate(wrap(MK[m] + lists[m][i]["n"], 22)[:2]):
-                    fig.text(cx + 0.008, yy, ("· " if k == 0 else "  ") + part, fontsize=6.8, va="top", color=MC[m] if m else TEXT)
-                    yy -= 0.0165
-        pdf.savefig(fig); plt.close(fig)
-
-        # 2쪽: 오늘의 추천 레시피 + 뉴스 (세로)
-        fig = plt.figure(figsize=(8.27, 11.69))
-        y = [0.955]
-
-        def t(txt, size=8.5, color=TEXT, bold=False, ind=0.0, lh=0.0155, w=100, url=None):
-            for part in wrap(txt, w):
-                o = fig.text(0.06 + ind, y[0], part, fontsize=size, color=color, va="top", fontweight="bold" if bold else "normal")
-                if url:
-                    o.set_url(url)
-                y[0] -= lh
-
-        t(f"오늘의 추천 · {d['today']} ({WEEKDAY[now.weekday()]})", 15, bold=True, lh=0.03)
-        today_items = plan[now.day - 1] if now.day - 1 < len(plan) else []
-        for i, m in today_items:
-            dd = lists[m][i]
-            if m == 2:
-                t(f"■ {dd['n']}  —  배달", 10.5, ACC, bold=True, lh=0.02)
-                t(f"{dd['desc']} · 배달앱(배달의민족·쿠팡이츠·요기요)에서 '{dd['kw']}' 검색", 8.3, SUB, ind=0.01)
-                y[0] -= 0.012
-                continue
-            if m == 1:
-                t(f"■ {dd['n']}  —  조리 · 약 {dd['time']}분", 10.5, ACC, bold=True, lh=0.02)
-                t(dd["how"] + (f" · 쿠팡·컬리·네이버쇼핑에서 '{dd['kw']}' 검색" if dd["kw"] else ""), 8.3, SUB, ind=0.01)
-                y[0] -= 0.012
-                continue
-            t(f"■ {dd['n']}  —  요리 · {dd['time']}분 · 난이도 {({'보통': '중간'}).get(dd['lv'], dd['lv'])}", 10.5, ACC, bold=True, lh=0.02)
-            t("재료  " + dd["ing"], 8, SUB, ind=0.01, lh=0.0145, w=104)
-            for k, s in enumerate(dd["steps"], 1):
-                t(f"{k}. {s}", 8.3, ind=0.01, lh=0.0148, w=102)
-            y[0] -= 0.012
-        y[0] -= 0.01
-        if d.get("prices") and d["prices"].get("cheap"):
-            t(f"이번 주 싼 재료 (1개월 전 대비 소매가 · {d['prices'].get('date', '')})", 11, bold=True, lh=0.022)
-            t(" · ".join(f"{c['item']} {c['base']:+g}%" for c in d["prices"]["cheap"]), 8.6, ACC, ind=0.01, lh=0.016, w=102)
-            y[0] -= 0.01
-        t("오늘의 음식 뉴스", 13, bold=True, lh=0.025)
-        for k, n in enumerate(d["news"][:10], 1):
-            t(f"{k}. {n['title']}", 8.6, ind=0.01, lh=0.0158, w=102, url=n["link"] or None)
-        if not d["news"]:
-            t("뉴스를 가져오지 못했습니다.", 8.5, MUTED)
-        fig.text(0.06, 0.02, "daily_meal-plan", fontsize=6.5, color=MUTED)
-        pdf.savefig(fig); plt.close(fig)
-    return path
 
 
 # ---------------------------------------------------------------- 저장
@@ -931,11 +818,7 @@ def main(argv=None):
     dated.write_text(page, encoding="utf-8")
     meta = {"date": now.strftime("%Y-%m-%d"), "weekday": wd, "month": now.strftime("%Y-%m"),
             "pdf_name": f"{now:%m%d}_{wd}{sfx}.pdf", "html_name": dated.name, "generated": d["generated"], "pdf": False}
-    if not a.no_pdf:
-        try:
-            render_pdf(d, now, out / "latest.pdf"); meta["pdf"] = True
-        except Exception as e:
-            log(f"PDF 실패: {e}")
+    # PDF는 daily_digest/print_pdf.py 가 웹페이지를 인쇄해 latest.pdf 로 만들고 latest.json 의 pdf 를 true 로 바꿉니다.
     (out / "latest.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     cut = (now - dt.timedelta(days=a.keep_days)).strftime("%Y-%m-%d")
     for p in (out / "archive").glob("*.html"):

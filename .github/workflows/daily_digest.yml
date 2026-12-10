@@ -1,6 +1,6 @@
 # 데일리 리포트 5종(시장 브리핑·AI 뉴스·교육·입시·야구·오늘의 식단)을 한 번에 만들고
 # 상단 탭으로 바꿔 보는 통합 페이지(https://hanlimy-sinkbig.github.io/reports/)로 게시합니다.
-#  - 매일 06:30 KST 예약 (GitHub 예약 실행은 수십 분 늦어질 수 있음)
+#  - 매일 06:05 KST 예약 (GitHub 예약 실행이 40~60분씩 늦게 시작해, 08:00 아이패드 단축어 전에 끝나도록 당김 2026-12)
 #  - 시장 브리핑은 주말·한미 동시 휴장일에 스스로 건너뛰고 직전 리포트를 그대로 보여줍니다.
 #  - 리포트 하나가 실패해도 나머지는 게시합니다. 실패한 탭은 마지막 리포트를 보여주고 ⚠ 표시,
 #    작업은 맨 끝에 실패로 끝나 GitHub이 실패 메일을 보냅니다.
@@ -9,7 +9,7 @@ name: daily_digest
 
 on:
   schedule:
-    - cron: "30 21 * * *"     # UTC 매일 21:30 = KST 매일 06:30 (겨울 미국 마감 06:00 이후)
+    - cron: "5 21 * * *"      # UTC 매일 21:05 = KST 매일 06:05 (겨울 미국 마감 06:00 이후)
   workflow_dispatch:
     inputs:
       force:
@@ -31,14 +31,14 @@ jobs:
     env:
       TZ: Asia/Seoul
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: 기존 게시본 가져오기 (지난 리포트·누적 자료 유지)
         run: |
           git clone --depth 1 --branch gh-pages "https://github.com/${GITHUB_REPOSITORY}.git" _site \
             && rm -rf _site/.git || mkdir -p _site
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -101,7 +101,7 @@ jobs:
 
       - name: 📄 PDF — 웹페이지를 그대로 인쇄 (모든 탭)
         id: pdf
-        continue-on-error: true     # 실패한 탭은 생성기가 만든 예전 방식 PDF를 그대로 둡니다
+        continue-on-error: true     # 실패한 탭은 지난번 PDF를 그대로 둡니다
         timeout-minutes: 15
         run: |
           pip install -q playwright

@@ -40,6 +40,10 @@ nav.snav a i{font-style:normal;font-variant-numeric:tabular-nums}
 nav.snav a.on{color:var(--text-primary,#111);font-weight:650}
 section[id]{scroll-margin-top:calc(var(--snav-h,52px) + 14px)}
 @media print{nav.snav{display:none}}
+/* 화면은 어두운 화면 고정(리서치 사이트와 같게, 2026-12). 인쇄(PDF)만 밝게 — 각 리포트 CSS 의 @media not print 와 짝 */
+@media not print{:root{color-scheme:dark}}
+/* 제목 아래 'PDF · 지난 리포트' 링크: 통합 페이지 안에서는 오른쪽 위에 같은 링크가 있어 숨김 */
+html.embed .toplinks{display:none}
 
 /* 1 밑줄 탭 */
 nav.snav--underline{padding:0;gap:2px;border-bottom:1px solid var(--border,#e5e5e5)}
@@ -81,7 +85,8 @@ nav.snav--glass a.on{color:var(--accent);background:color-mix(in srgb,var(--acce
 """
 
 _JS = r"""<script>
-(function(){var nav=document.querySelector('nav.snav');if(!nav)return;var S=__STYLES__;
+(function(){try{if(window.top!==window.self)document.documentElement.classList.add('embed');}catch(e){document.documentElement.classList.add('embed');}
+ var nav=document.querySelector('nav.snav');if(!nav)return;var S=__STYLES__;
  try{var q=new URLSearchParams(location.search).get('nav');if(q&&S.indexOf(q)>=0)nav.className='snav snav--'+q;}catch(e){}
  var links=[].filter.call(nav.querySelectorAll('a[href^="#"]'),function(a){return document.getElementById(a.getAttribute('href').slice(1));});
  links.forEach(function(a,k){var t=a.textContent.replace(/\s+/g,' ').trim(),m=t.match(/^([①-⑳])\s*/);

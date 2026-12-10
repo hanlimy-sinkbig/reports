@@ -2,7 +2,7 @@
 
 GitHub Actions가 자동으로 만드는 개인 리포트 모음입니다. 결과는 GitHub Pages로 게시됩니다.
 
-- **통합 페이지: https://hanlimy-sinkbig.github.io/reports/** — 상단 탭으로 5개 리포트 전환, 매일 06:30 한 번에 생성 (`daily_digest`)
+- **통합 페이지: https://hanlimy-sinkbig.github.io/reports/** — 상단 탭으로 5개 리포트 전환, 매일 06:05 한 번에 생성 (`daily_digest`)
   - 📈 시장 브리핑 (평일, 주말·한미 동시 휴장일은 직전 리포트) · 🤖 AI 뉴스 · 🎓 교육·입시 · ⚾ 야구 · 🍚 오늘의 식단
   - 옛 개별 주소(`/reports/daily_ai-news/` 등)는 통합 페이지의 해당 탭으로 이동
   - 시장 브리핑 PDF(단축어용): https://hanlimy-sinkbig.github.io/reports/daily_market-brief/latest.pdf

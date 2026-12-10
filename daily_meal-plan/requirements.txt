@@ -1,3 +1,2 @@
 requests>=2.31
-matplotlib>=3.7
 openpyxl>=3.1

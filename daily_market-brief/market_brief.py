@@ -4,7 +4,7 @@
 모닝 마켓 브리핑 생성기 (market_brief.py)
 ==========================================
 
-매일 아침 실행하면 아래 5개 섹션으로 구성된 HTML 웹페이지와 PDF(brief_pdf.py)를 만듭니다.
+매일 아침 실행하면 아래 5개 섹션으로 구성된 HTML 웹페이지를 만듭니다 (PDF는 daily_digest/print_pdf.py 가 이 웹페이지를 인쇄해 만듭니다).
 
   1) 나스닥 · 코스피 주요 지수 차트 (캔들 + 20/60일 이동평균) 및 보조 지표
   2) 주요 섹터별 히트맵 (미국 대형주 / 코스피 대형주 트리맵 + 섹터 등락 막대)
@@ -886,7 +886,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300; --s7:#6250d6;
   --accent:#2a78d6;
 }
-@media (prefers-color-scheme: dark){
+@media not print{
   :root{
     --surface-0:#121211; --surface-1:#1a1a19; --border:#2e2e2b;
     --text-primary:#f0efec; --text-secondary:#c3c2b7; --text-muted:#8d8c84; --grid:#2a2a27;
@@ -1271,7 +1271,7 @@ def main(argv=None):
     ap.add_argument("--no-news", action="store_true", help="뉴스 수집 생략")
     ap.add_argument("--demo", action="store_true", help="인터넷 없이 가상 데이터로 생성(레이아웃 확인용)")
     ap.add_argument("--json", action="store_true", help="원자료 JSON도 함께 저장")
-    ap.add_argument("--no-pdf", action="store_true", help="PDF 생성 생략")
+    ap.add_argument("--no-pdf", action="store_true", help="(더는 쓰지 않음) PDF는 print_pdf.py 가 만듭니다")
     ap.add_argument("--github-repo", default=None,
                     help="GitHub Pages 저장소(reports)의 로컬 클론 경로. 지정하면 <저장소>/<--github-path>/ 에 게시 후 push")
     ap.add_argument("--github-path", default="daily_market-brief", help="저장소 안 게시 폴더명 (기본 daily_market-brief)")
@@ -1332,20 +1332,8 @@ def main(argv=None):
 WEEKDAY = "월화수목금토일"
 
 
-def _pdf(data, path: Path) -> Path | None:
-    try:
-        from brief_pdf import render_pdf
-        out = render_pdf(data, path)
-        log(f"PDF: {out}")
-        return out
-    except Exception as e:  # PDF 실패해도 HTML은 유지
-        log(f"PDF 생성 실패: {e}")
-        return None
-
-
 def save_drive(outdir: Path, data, page, now, suffix, pdf_on, json_on) -> Path:
     """outdir/latest.(pdf|html) + outdir/YYYY-MM/MMDD_요일.(pdf|html)"""
-    import shutil
     month_dir = outdir / now.strftime("%Y-%m")
     month_dir.mkdir(parents=True, exist_ok=True)
     base = f"{now:%m%d}_{WEEKDAY[now.weekday()]}{suffix}"
@@ -1354,10 +1342,6 @@ def save_drive(outdir: Path, data, page, now, suffix, pdf_on, json_on) -> Path:
     (outdir / f"latest{suffix}.html").write_text(page, encoding="utf-8")
     if json_on:
         (month_dir / f"{base}.json").write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    if pdf_on:
-        p = _pdf(data, month_dir / f"{base}.pdf")
-        if p:
-            shutil.copyfile(p, outdir / f"latest{suffix}.pdf")
     return dated
 
 
@@ -1378,8 +1362,7 @@ def save_site(outdir: Path, data, page, now, suffix, pdf_on, keep_days) -> Path:
             "pdf_name": f"{now:%m%d}_{wd}{suffix}.pdf", "html_name": dated.name,
             "asof_us": data["asof_us"], "asof_kr": data["asof_kr"], "generated": data["generated"],
             "pdf": False}
-    if pdf_on and _pdf(data, outdir / "latest.pdf"):
-        meta["pdf"] = True
+    # PDF는 daily_digest/print_pdf.py 가 웹페이지를 인쇄해 latest.pdf 로 만들고 latest.json 의 pdf 를 true 로 바꿉니다.
     (outdir / "latest.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     # 보관 기간 정리
     cutoff = (now - dt.timedelta(days=keep_days)).strftime("%Y-%m-%d")

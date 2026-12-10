@@ -88,11 +88,11 @@ def shell(meta: dict) -> str:
     return """<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
 <title>데일리 리포트</title>
 <style>
-:root{--bg:#f6f7f9;--fg:#1d2330;--sub:#6b7280;--line:#e3e6eb;--card:#fff;--acc:#2563eb;--warn:#b45309}
-@media (prefers-color-scheme:dark){:root{--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}}
+/* 어두운 화면 고정 (2026-12, 리서치 사이트·각 탭과 같게) */
+:root{color-scheme:dark;--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
   font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}

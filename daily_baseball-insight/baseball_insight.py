@@ -605,7 +605,7 @@ HTML = r"""<!DOCTYPE html>
 <style>
 :root{--surface-0:#f4f3f0;--surface-1:#fcfcfb;--border:#e3e2dd;--text-primary:#0b0b0b;--text-secondary:#52514e;--text-muted:#85847f;
  --accent:#2a78d6;--s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--hl:#eaf2fc}
-@media (prefers-color-scheme: dark){:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;--text-secondary:#c3c2b7;
+@media not print{:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;--text-secondary:#c3c2b7;
  --text-muted:#8d8c84;--accent:#3987e5;--s1:#3987e5;--s2:#d95926;--s3:#199e70;--hl:#18243a}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-0);color:var(--text-primary);line-height:1.6;font-size:15px;
@@ -627,7 +627,7 @@ tr.top td{background:var(--hl)}
 .news li{padding:6px 0;border-bottom:1px solid var(--border);list-style:none}.news{margin:0;padding:0}
 .news a{color:var(--text-primary);text-decoration:none}.news a:hover{text-decoration:underline}
 .src{color:var(--text-muted);font-size:12px;margin-left:6px;white-space:nowrap}
-.tag{display:inline-block;font-size:11.5px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:6px}
+.tag{display:inline-block;font-size:12px;padding:0 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:6px}
 .muted{color:var(--text-muted);font-size:12.5px}.note{font-size:12.5px;color:var(--text-secondary);margin:8px 0 0}
 details summary{cursor:pointer;color:var(--text-secondary);font-size:13.5px;margin-top:10px}
 /* 칸 크기 통일(2026-12): 나란히 놓인 칸은 같은 높이, 목록은 정해진 높이까지만 보이고 넘치면 목록 안에서 스크롤 */
@@ -642,13 +642,13 @@ td.gbc{min-width:92px}.gbb{display:inline-block;width:52px;height:8px;border-rad
 .gbb i{display:block;height:100%;background:var(--s2);opacity:.75;border-radius:4px}
 .bump{overflow-x:auto}.bump svg{display:block;width:100%;min-width:420px;height:auto}
 .mv td{white-space:normal;vertical-align:top}.mv td.d{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.mv .ty{display:inline-block;font-size:11.5px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--hl);color:var(--accent);white-space:nowrap}
+.mv .ty{display:inline-block;font-size:12px;font-weight:700;padding:0 7px;border-radius:999px;background:var(--hl);color:var(--accent);white-space:nowrap}
 .mv .ty.tr{color:var(--s2);background:color-mix(in srgb,var(--s2) 14%,transparent)}
 .mv .desc{font-size:12px;color:var(--text-muted)}
 .amt{font-weight:700;color:var(--s2);white-space:nowrap}
 </style></head><body><div class="wrap">
 <header><h1>야구 인사이트</h1>
-<div class="meta">생성 __GENERATED__ · 매일 갱신 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></div></header>
+<div class="meta">생성 __GENERATED__ · 매일 갱신<span class="toplinks"> · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 리포트</a></span></div></header>
 __DEMO__
 <nav><a href="#s1">① 헤드라인</a><a href="#s2">② KBO</a><a href="#s3">③ MLB</a><a href="#s4">④ NPB</a><a href="#s5">⑤ 사회인야구</a></nav>
 
@@ -793,154 +793,6 @@ def render_html(d: dict, demo: bool) -> str:
             .replace("__DATE__", d["today"]).replace("__GENERATED__", html.escape(d["generated"])))
 
 
-# ---------------------------------------------------------------- PDF
-def render_pdf(d: dict, path: Path) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib import font_manager
-    from matplotlib.backends.backend_pdf import PdfPages
-
-    have = {f.name for f in font_manager.fontManager.ttflist}
-    for nm in ("Apple SD Gothic Neo", "AppleGothic", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans CJK JP", "NanumGothic"):
-        if nm in have:
-            plt.rcParams["font.family"] = nm
-            break
-    plt.rcParams.update({"axes.unicode_minus": False})
-    TEXT, SUB, MUTED, S1 = "#0b0b0b", "#52514e", "#85847f", "#2a78d6"
-
-    def wrap(t, w):
-        out, cur, n = [], "", 0
-        for ch in t:
-            cw = 2 if ord(ch) > 0x2000 else 1
-            if n + cw > w and cur:
-                out.append(cur); cur, n = "", 0
-            cur += ch; n += cw
-        return out + ([cur] if cur else [])
-
-    class Page:
-        def __init__(s, pdf, title, pno):
-            s.pdf, s.fig, s.y, s.pno, s.title = pdf, plt.figure(figsize=(8.27, 11.69)), 0.905, pno, title
-            s.fig.text(0.06, 0.965, title, fontsize=15, fontweight="bold", color=TEXT, va="top")
-            s.fig.text(0.06, 0.94, f"생성 {d['generated']} · 비시즌에는 마지막 정규시즌 최종 순위", fontsize=7.5, color=SUB, va="top")
-            s.fig.text(0.94, 0.02, str(pno), fontsize=7, color=MUTED, ha="right")
-            s.fig.text(0.06, 0.02, "daily_baseball-insight", fontsize=6.5, color=MUTED)
-
-        def t(s, txt, size=8.5, color=TEXT, bold=False, ind=0.0, lh=0.0155, w=104, url=None):
-            for part in wrap(txt, w):
-                o = s.fig.text(0.06 + ind, s.y, part, fontsize=size, color=color, va="top", fontweight="bold" if bold else "normal")
-                if url:
-                    o.set_url(url)
-                s.y -= lh
-
-        def row(s, cells, xs, size=7.8, bold=False, color=TEXT):
-            for c, (x, ha) in zip(cells, xs):
-                s.fig.text(x, s.y, str(c), fontsize=size, color=color, ha=ha, va="top", fontweight="bold" if bold else "normal")
-            s.y -= 0.0158
-
-        def close(s):
-            s.pdf.savefig(s.fig); plt.close(s.fig)
-
-    def news_block(pg, title, items, n=6):
-        pg.t("■ " + title, 9.5, S1, bold=True)
-        for it in items[:n] or [{"title": "최근 기사 없음", "link": "", "source": "", "date": ""}]:
-            pg.t(f"· {it['title']}  ({it['source']} {it['date']})", 7.8, ind=0.01, lh=0.0142, w=108, url=it["link"] or None)
-        pg.y -= 0.006
-
-    with PdfPages(path) as pdf:
-        pg = Page(pdf, f"야구 인사이트 · {d['today']}", 1)
-        if d.get("fails"):
-            pg.t("※ 데이터 없음(3번 재시도 후 실패): " + ", ".join(d["fails"]), 8, "#a15c00", bold=True)
-            pg.y -= 0.006
-        pg.t("① 오늘의 헤드라인", 10.5, bold=True)
-        for it in d["headlines"]:
-            pg.t(f"[{it['tag']}] {it['title']}  ({it['source']} {it['date']})", 8, ind=0.01, lh=0.0148, w=106, url=it["link"] or None)
-        pg.y -= 0.012
-        pg.t(f"② KBO 순위 {('(' + d['kbo']['date'] + ' 기준)') if d['kbo']['date'] else ''}", 10.5, bold=True)
-        xs = [(0.08, "right"), (0.1, "left"), (0.33, "right"), (0.39, "right"), (0.45, "right"), (0.5, "right"), (0.58, "right"), (0.66, "right"), (0.78, "right"), (0.87, "right")]
-        if d["kbo"]["rows"]:
-            pg.row(["순위", "팀", "경기", "승", "패", "무", "승률", "게임차", "최근10", "연속"], xs, bold=True, color=SUB)
-            for r in d["kbo"]["rows"]:
-                pg.row([r["rank"], r["name"], r["g"], r["w"], r["l"], r["t"], r["pct"], r["gb"], r["l10"], r["streak"]], xs)
-        else:
-            pg.t("순위를 가져오지 못했습니다.", 8, MUTED)
-        pg.y -= 0.01
-        news_block(pg, d["news"]["kbo"]["label"], d["news"]["kbo"]["items"], 6)
-        news_block(pg, d["news"]["kbo_move"]["label"], d["news"]["kbo_move"]["items"], 6)
-        pg.close()
-
-        pg = Page(pdf, "③ MLB", 2)
-        news_block(pg, d["news"]["korean_mlb"]["label"], d["news"]["korean_mlb"]["items"], 7)
-        news_block(pg, d["news"]["mlb"]["label"], d["news"]["mlb"]["items"], 7)
-        if d["mlb"]["games"]:
-            pg.t(f"최근 경기 결과 ({d['mlb']['game_date']} 미국 현지)", 9.5, S1, bold=True)
-            for g in d["mlb"]["games"][:15]:
-                pg.t(f"{g['away']} {g['as']} : {g['hs']} {g['home']}", 7.8, ind=0.01, lh=0.0142)
-            pg.y -= 0.006
-        pg.t(f"지구별 순위 ({d['year']} 정규시즌)", 9.5, S1, bold=True)
-        cols = [(0.06, 0.0), (0.37, 0.0), (0.68, 0.0)]
-        top = pg.y
-        for i, dv in enumerate(d["mlb"]["divisions"]):
-            x0 = 0.06 + (i % 3) * 0.31
-            pg.y = top - (i // 3) * 0.125
-            pg.fig.text(x0, pg.y, dv["name"], fontsize=8.5, fontweight="bold", va="top", color=TEXT); pg.y -= 0.016
-            for r in dv["rows"]:
-                pg.row([r["rank"], r["team"], f"{r['w']}-{r['l']}", r["gb"]], [(x0 + 0.01, "right"), (x0 + 0.02, "left"), (x0 + 0.23, "right"), (x0 + 0.285, "right")], size=7.2)
-        if not d["mlb"]["divisions"]:
-            pg.t("순위를 가져오지 못했습니다.", 8, MUTED)
-        pg.close()
-
-        pg = Page(pdf, "④ NPB · ⑤ 사회인야구", 3)
-        xs = [(0.08, "right"), (0.1, "left"), (0.42, "right"), (0.48, "right"), (0.54, "right"), (0.59, "right"), (0.67, "right"), (0.75, "right")]
-        for key, lab in (("central", "센트럴 리그"), ("pacific", "퍼시픽 리그")):
-            pg.t(f"{lab} ({d['year']})", 9.5, S1, bold=True)
-            if d["npb"][key]:
-                pg.row(["순위", "팀", "경기", "승", "패", "무", "승률", "게임차"], xs, bold=True, color=SUB)
-                for r in d["npb"][key]:
-                    pg.row([r["rank"], r["name"], r["g"], r["w"], r["l"], r["t"], r["pct"], r["gb"]], xs)
-            else:
-                pg.t("순위를 가져오지 못했습니다.", 8, MUTED)
-            pg.y -= 0.008
-        news_block(pg, d["news"]["npb"]["label"], d["news"]["npb"]["items"], 5)
-        news_block(pg, d["news"]["amateur"]["label"], d["news"]["amateur"]["items"], 8)
-        pg.close()
-
-        # 4쪽: 계약 현황 · 순위 변화 (2026-12 추가)
-        pg = Page(pdf, "⑥ 계약 현황 · 순위 변화", 4)
-        H = (d.get("ranks") or {}).get("kbo") or []
-        if len(H) >= 3:
-            pg.t(f"KBO 순위 변화 ({H[0]['date']} ~ {H[-1]['date']}, {len(H)}일치)", 9.5, S1, bold=True)
-            ax = pg.fig.add_axes([0.08, pg.y - 0.2, 0.78, 0.18])
-            pal = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#6250d6", "#4fb6c9", "#a0522d", "#8a8a85", "#c43d3d"]
-            for ti, (tm, _, _) in enumerate(H[-1]["rows"]):
-                ys = [next((r[1] for r in h["rows"] if r[0] == tm), None) for h in H]
-                ax.plot(range(len(H)), ys, color=pal[ti % len(pal)], lw=1.8)
-                ax.text(len(H) - 0.6, ys[-1], (d.get("names", {}).get("kbo", {}) or {}).get(tm, tm), fontsize=7, color=pal[ti % len(pal)], va="center")
-            ax.invert_yaxis(); ax.set_yticks(range(1, len(H[-1]["rows"]) + 1)); ax.tick_params(labelsize=6.5)
-            step = max(1, len(H) // 6)
-            ax.set_xticks(range(0, len(H), step)); ax.set_xticklabels([H[i]["date"][5:] for i in range(0, len(H), step)])
-            for sp in ("top", "right"):
-                ax.spines[sp].set_visible(False)
-            pg.y -= 0.23
-        else:
-            pg.t("KBO 순위 변화: 정규시즌이 시작되면 매일 쌓아 그래프로 그립니다.", 8, MUTED)
-            pg.y -= 0.006
-        pg.t(f"스토브리그 계약 현황 (KBO, 최근 {d.get('deal_days', 60)}일 기사 누적)", 9.5, S1, bold=True)
-        for x in (d.get("deals") or [])[:18] or [{"date": "", "teams": [], "kind": "", "amount": "", "title": "아직 모인 계약 기사 없음", "link": ""}]:
-            pg.t(f"{x['date'][5:]}  [{'·'.join(x['teams'])}] {x['kind']} {x['amount']}  — {x['title']}", 7.8, ind=0.01, lh=0.0142, w=108, url=x["link"] or None)
-        pg.y -= 0.008
-        mv = d.get("moves") or {}
-        for key, lab in (("korean", f"코리안리거 이동 (최근 {mv.get('days', 30)}일)"), ("signings", f"MLB FA 영입 (최근 {mv.get('sign_days', 7)}일, 메이저 계약)")):
-            if pg.y < 0.1:
-                break
-            pg.t(lab, 9.5, S1, bold=True)
-            for x in (mv.get(key) or [])[:12] or [{"date": "", "name": "기록 없음", "type": "", "to": "", "from": ""}]:
-                if pg.y < 0.06:
-                    break
-                pg.t(f"{x['date'][5:]}  {x['name']}  {x['type']} {x['to']}" + (f" ← {x['from']}" if x.get("from") else ""), 7.8, ind=0.01, lh=0.0142)
-            pg.y -= 0.008
-        pg.close()
-    return path
 
 
 # ---------------------------------------------------------------- 저장
@@ -1007,11 +859,7 @@ def main(argv=None):
     dated.write_text(page, encoding="utf-8")
     meta = {"date": now.strftime("%Y-%m-%d"), "weekday": wd, "month": now.strftime("%Y-%m"),
             "pdf_name": f"{now:%m%d}_{wd}{sfx}.pdf", "html_name": dated.name, "generated": d["generated"], "pdf": False}
-    if not a.no_pdf:
-        try:
-            render_pdf(d, out / "latest.pdf"); meta["pdf"] = True
-        except Exception as e:
-            log(f"PDF 실패: {e}")
+    # PDF는 daily_digest/print_pdf.py 가 웹페이지를 인쇄해 latest.pdf 로 만들고 latest.json 의 pdf 를 true 로 바꿉니다.
     (out / "latest.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
     cut = (now - dt.timedelta(days=a.keep_days)).strftime("%Y-%m-%d")
     for p in (out / "archive").glob("*.html"):

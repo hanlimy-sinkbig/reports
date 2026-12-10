@@ -7,12 +7,13 @@
 _site/<이름>/latest.pdf 를 덮어씁니다. 경로가 그대로라 아이패드 단축어는 바꿀 필요가 없습니다.
 
 인쇄용으로만 바꾸는 것 (웹페이지 자체는 그대로):
-  - 밝은 화면(라이트 모드)으로 인쇄, 배경색 포함
+  - 밝은 화면으로 인쇄, 배경색 포함 (화면은 어두운 화면 고정이라, 처음부터 인쇄 모드로 열어 차트도 밝은 색으로 그리게 함)
   - 접힌 섹션(<details>)은 모두 펼침
   - '10줄만 보이고 목록 안에서 스크롤'하는 긴 목록은 전부 펼침
   - 위에 붙어 다니는 탭·머리글(sticky)은 제자리에 둠
 
-한 탭이 실패해도 그 탭은 생성기가 만든 예전 방식 PDF를 그대로 두고 나머지를 계속합니다.
+한 탭이 실패해도 그 탭은 지난번 PDF(게시본에 있던 latest.pdf)를 그대로 두고 나머지를 계속합니다.
+생성기가 matplotlib로 그리던 예전 PDF 코드는 지웠습니다(2026-12).
 
 사용: python daily_digest/print_pdf.py --site _site [--only daily_ai-news ...]
 """
@@ -81,6 +82,7 @@ def print_one(browser, base: str, name: str, out: Path) -> None:
         page = ctx.new_page()
         errors: list[str] = []
         page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+        page.emulate_media(media="print", color_scheme="light")   # 열기 전에: 차트가 밝은 색으로 그려지도록
         page.goto(f"{base}/{name}/page.html", wait_until="networkidle", timeout=90_000)
         page.wait_for_timeout(1500)          # 차트·스크립트가 다 그리도록 잠깐 기다림
         # 차트 라이브러리(CDN)를 못 받았거나 스크립트가 멈추면 반쪽짜리 PDF가 되므로 이 탭은 포기
@@ -129,7 +131,7 @@ def main(argv=None) -> int:
                         meta = json.loads(meta_p.read_text(encoding="utf-8"))
                         meta["pdf"], meta["pdf_source"] = True, "web"
                         meta_p.write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
-                except Exception as e:  # 이 탭은 예전 방식 PDF를 그대로 둡니다
+                except Exception as e:  # 이 탭은 지난번 PDF를 그대로 둡니다
                     failed.append(n)
                     log(f"{n}: 실패 ({e}) → 기존 PDF 유지")
             browser.close()

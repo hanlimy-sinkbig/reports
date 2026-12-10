@@ -203,7 +203,7 @@ def site_q(domains: list[str]) -> str:
 
 # ---------------------------------------------------------------- 페이지 꾸밈
 _CSS = """
-.tier{display:inline-block;font-size:10px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:4px;margin:0 4px 0 0;vertical-align:1px;
+.tier{display:inline-block;font-size:12px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:4px;margin:0 4px 0 0;vertical-align:1px;
  white-space:nowrap;border:1px solid var(--border,#ccc);color:var(--text-secondary,#555);background:transparent}
 .tier.major{color:#fff;background:var(--accent,#2a78d6);border-color:var(--accent,#2a78d6)}
 .tier.trade{color:var(--accent,#2a78d6);border-color:var(--accent,#2a78d6)}

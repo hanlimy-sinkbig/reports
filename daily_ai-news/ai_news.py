@@ -923,14 +923,14 @@ HTML = r"""<!DOCTYPE html>
 :root{--surface-0:#f4f3f0;--surface-1:#fcfcfb;--border:#e3e2dd;--text-primary:#0b0b0b;--text-secondary:#52514e;
  --text-muted:#85847f;--grid:#ebeae6;--accent:#2a78d6;--new:#eb6834;
  --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--s6:#6250d6}
-@media (prefers-color-scheme: dark){:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;
+@media not print{:root{--surface-0:#121211;--surface-1:#1a1a19;--border:#2e2e2b;--text-primary:#f0efec;
  --text-secondary:#c3c2b7;--text-muted:#8d8c84;--grid:#2a2a27;--accent:#3987e5;--new:#d95926;
  --s1:#3987e5;--s2:#d95926;--s3:#199e70;--s4:#c98500;--s5:#d55181;--s6:#9085e9}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--surface-0);color:var(--text-primary);line-height:1.55;font-size:15px;
  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR","Malgun Gothic",sans-serif}
 .wrap{max-width:1180px;margin:0 auto;padding:20px 16px 60px}
-h1{font-size:24px;margin:0 0 4px} .meta{color:var(--text-secondary);font-size:13px}
+h1{font-size:24px;margin:0 0 4px} .meta{color:var(--text-secondary);font-size:13px}.meta a{color:var(--text-secondary)}
 nav{position:sticky;top:0;z-index:5;background:var(--surface-0);padding:10px 0;margin:8px 0 6px;display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border)}
 nav a{white-space:nowrap;text-decoration:none;color:var(--text-secondary);font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1)}
 section{margin-top:26px} h2{font-size:19px;margin:0 0 12px} h2 .num{color:var(--accent);margin-right:6px} h3{font-size:16px;margin:0 0 8px}
@@ -944,22 +944,22 @@ section{margin-top:26px} h2{font-size:19px;margin:0 0 12px} h2 .num{color:var(--
 .story a{color:var(--text-primary);text-decoration:none;font-weight:600} .story a:hover{text-decoration:underline}
 .story .sub{font-size:12.5px;color:var(--text-muted);margin-top:3px}
 .story .sum{font-size:13.5px;color:var(--text-secondary);margin-top:4px}
-.story .more{font-size:12.5px;margin-top:4px} .story .more a{font-weight:400;color:var(--text-secondary)}
-.pill{display:inline-block;font-size:11.5px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:4px}
-.new{display:inline-block;font-size:10.5px;font-weight:700;color:#fff;background:var(--new);border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
+.story .more{font-size:12.5px;margin-top:4px} .story .more a{display:inline-block;padding:6px 0;font-weight:400;color:var(--text-secondary)}
+.pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--border);color:var(--text-secondary);margin-right:4px}
+.new{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--new);border-radius:4px;padding:0 5px;margin-right:6px;vertical-align:1px}
 .rank{display:inline-block;width:22px;color:var(--accent);font-weight:700}
 .chart{width:100%;height:320px}
 .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .tabs button{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-secondary);cursor:pointer}
 .tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .muted{color:var(--text-muted);font-size:12.5px}
-.flow{display:inline-block;font-size:11px;font-weight:650;padding:0 7px;border-radius:4px;margin-right:6px;vertical-align:1px;border:1px solid currentColor}
+.flow{display:inline-block;font-size:12px;font-weight:650;padding:0 7px;border-radius:4px;margin-right:6px;vertical-align:1px;border:1px solid currentColor}
 .st-확대{color:var(--new)} .st-새{color:var(--accent)} .st-지속{color:var(--s3)} .st-재부상{color:var(--s6)} .st-축소,.st-잠잠{color:var(--text-muted)}
 .insight li{margin:6px 0}
 .strip{display:inline-flex;gap:3px;vertical-align:middle;margin-left:4px}
 .strip i{display:inline-block;width:16px;height:10px;border-radius:2px;background:var(--accent)}
 .strip i.off{background:var(--grid)}
-.kw{display:inline-block;font-size:11px;padding:0 6px;border-radius:4px;background:var(--grid);color:var(--text-secondary);margin-right:3px}
+.kw{display:inline-block;font-size:12px;padding:0 6px;border-radius:4px;background:var(--grid);color:var(--text-secondary);margin-right:3px}
 table.mom{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
 table.mom td,table.mom th{padding:5px 6px;border-bottom:1px solid var(--border);text-align:right}
 table.mom td:first-child,table.mom th:first-child{text-align:left} table.mom th{color:var(--text-secondary);font-weight:500;font-size:12px}
@@ -967,7 +967,7 @@ table.mom td:first-child,table.mom th:first-child{text-align:left} table.mom th{
 footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 .gantt{display:grid;gap:4px 3px;align-items:center;font-size:13px;grid-template-columns:minmax(130px,2.2fr) repeat(var(--n),minmax(30px,1fr)) auto}
 @media(max-width:600px){.gantt{grid-template-columns:repeat(var(--n),1fr) auto}.gantt .gl{grid-column:1/-1;margin-top:6px}.gantt .g0{display:none}}
-.gantt .gh{font-size:11px;color:var(--text-muted);text-align:center;line-height:1.2}
+.gantt .gh{font-size:12px;color:var(--text-muted);text-align:center;line-height:1.2}
 .gantt .gh.today{color:var(--text-primary);font-weight:700}
 .gantt .gl{display:flex;gap:6px;align-items:center;min-width:0;padding-right:6px}
 .gantt .gl a{color:var(--text-primary);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
@@ -978,9 +978,9 @@ footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 .gantt .gc.s i{border-top-left-radius:6px;border-bottom-left-radius:6px;left:2px}.gantt .gc.e i{border-top-right-radius:6px;border-bottom-right-radius:6px;right:2px}
 .gantt .gc.gap i{inset:9px 0;opacity:.35!important}
 .gantt .gc b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
-.gantt .gs{font-size:11px;font-weight:650;white-space:nowrap;padding-left:6px}
+.gantt .gs{font-size:12px;font-weight:650;white-space:nowrap;padding-left:6px}
 table.heat{border-collapse:separate;border-spacing:3px;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
-table.heat th{font-weight:500;color:var(--text-muted);font-size:11px;padding:2px}
+table.heat th{font-weight:500;color:var(--text-muted);font-size:12px;padding:2px}
 table.heat td{text-align:center;border-radius:4px;padding:5px 2px;min-width:30px}
 table.heat td.n{text-align:left;font-weight:600;white-space:nowrap;padding-right:6px}
 table.heat td.t{color:var(--text-secondary);font-weight:600}
@@ -991,7 +991,7 @@ table.heat td.t.up{color:var(--new);white-space:nowrap}table.heat td.t.down{colo
 .paper .sum{font-size:12.5px;color:var(--text-secondary);margin:3px 0 0 46px}
 </style></head><body><div class="wrap">
 <header><h1>AI 뉴스 대시보드</h1>
-<div class="meta">생성 __GENERATED__ · 최근 36시간 뉴스 · 공식 블로그 최근 7일 · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 대시보드</a></div></header>
+<div class="meta">생성 __GENERATED__ · 최근 36시간 뉴스 · 공식 블로그 최근 7일<span class="toplinks"> · <a href="latest.pdf">PDF</a> · <a href="archive/">지난 대시보드</a></span></div></header>
 __DEMO__
 <nav><a href="#s1">① 오늘의 핵심</a><a href="#s3">② 분야별 뉴스</a><a href="#s4">③ 공식 발표·논문</a><a href="#sw">④ 이번 주 흐름</a><a href="#s2">⑤ 숫자로 보는 오늘</a></nav>
 
@@ -1145,217 +1145,6 @@ def render_html(data: dict, demo: bool) -> str:
             .replace("__DATE__", data["today"]).replace("__GENERATED__", html.escape(data["generated"])))
 
 
-# ---------------------------------------------------------------------------
-# 5. PDF (matplotlib)
-# ---------------------------------------------------------------------------
-def render_pdf(data: dict, path: Path) -> Path:
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib import font_manager
-    from matplotlib.backends.backend_pdf import PdfPages
-    from matplotlib.ticker import MaxNLocator
-
-    have = {f.name for f in font_manager.fontManager.ttflist}
-    for nm in ("Apple SD Gothic Neo", "AppleGothic", "Malgun Gothic", "Noto Sans CJK KR", "NanumGothic"):
-        if nm in have:
-            plt.rcParams["font.family"] = nm
-            break
-    plt.rcParams.update({"axes.unicode_minus": False, "font.size": 8.5, "axes.spines.top": False,
-                         "axes.spines.right": False, "axes.edgecolor": "#e6e5e0"})
-    TEXT, SUB, MUTED, ACC, NEW = "#0b0b0b", "#52514e", "#85847f", "#2a78d6", "#eb6834"
-    A4 = (8.27, 11.69)
-
-    def wrap(t, w):
-        out, cur, n = [], "", 0
-        for ch in t:
-            cw = 2 if ord(ch) > 0x2000 else 1
-            if n + cw > w and cur:
-                out.append(cur); cur, n = "", 0
-            cur += ch; n += cw
-        if cur:
-            out.append(cur)
-        return out
-
-    class Page:
-        def __init__(self, pdf, title, pno):
-            self.pdf, self.pno = pdf, pno
-            self.fig = plt.figure(figsize=A4)
-            self.fig.text(0.06, 0.965, title, fontsize=15, fontweight="bold", color=TEXT, va="top")
-            self.fig.text(0.06, 0.94, f"생성 {data['generated']} · 기사 {data['n_articles']} · 이야기 {data['n_stories']}",
-                          fontsize=7.5, color=SUB, va="top")
-            self.fig.text(0.94, 0.02, str(pno), fontsize=7, color=MUTED, ha="right")
-            self.fig.text(0.06, 0.02, "자동 생성 · 출처: Google News, AI타임스, 기업 블로그, Hacker News", fontsize=6.5, color=MUTED)
-            self.y = 0.91
-
-        def text(self, s, size=8.5, color=TEXT, bold=False, indent=0.0, lh=0.0155, width=104, url=None):
-            for k, part in enumerate(wrap(s, width)):
-                t = self.fig.text(0.06 + indent, self.y, part, fontsize=size, color=color, va="top",
-                                  fontweight="bold" if bold else "normal")
-                if url:
-                    t.set_url(url)
-                self.y -= lh
-            return self
-
-        def close(self):
-            self.pdf.savefig(self.fig)
-            plt.close(self.fig)
-
-    def story_lines(pg, c, rank=None):
-        l = c["lead"]
-        new = "[NEW] " if any(i["new"] for i in c["items"]) else ""
-        head = (f"{rank}. " if rank else "· ") + new + l["title"]
-        pg.text(head, size=8.6, bold=True, url=l["link"], width=100)
-        meta = f"{c['category']} · {l['source']}" + (f" · {c['n_sources']}개 매체" if c["n_sources"] > 1 else "")
-        if c["entities"]:
-            meta += " · " + ", ".join(c["entities"][:5])
-        pg.text(meta, size=7.2, color=MUTED, indent=0.02, lh=0.014)
-        if l["summary"]:
-            pg.text(l["summary"][:160], size=7.6, color=SUB, indent=0.02, lh=0.0135, width=110)
-        pg.y -= 0.006
-
-    with PdfPages(path) as pdf:
-        pno = 1
-        pg = Page(pdf, f"AI 뉴스 대시보드 · {data['today']}", pno)
-        if data.get("fails"):
-            pg.text("※ 데이터 없음(3번 재시도 후 실패): " + ", ".join(data["fails"]), size=8, color="#a15c00", bold=True)
-            pg.y -= 0.006
-        if data.get("brief"):
-            pg.text("AI 브리핑", size=10, bold=True)
-            for b in data["brief"]:
-                pg.text("• " + b, size=8.6, indent=0.01)
-            pg.y -= 0.01
-        # 차트 2개
-        ax_h = 0.16
-        ax1 = pg.fig.add_axes([0.14, pg.y - ax_h, 0.33, ax_h - 0.02])
-        ents = data["entities"][:10][::-1]
-        ax1.barh([e for e, _ in ents], [n for _, n in ents], color=ACC, height=0.6)
-        ax1.set_title("기업·모델 언급", loc="left", fontsize=9, color=TEXT)
-        ax1.tick_params(labelsize=7)
-        ax1.xaxis.set_major_locator(MaxNLocator(integer=True))
-        ax2 = pg.fig.add_axes([0.62, pg.y - ax_h, 0.32, ax_h - 0.02])
-        cats = list(data["categories"].items())[::-1]
-        ax2.barh([c for c, _ in cats], [n for _, n in cats], color=ACC, height=0.6)
-        ax2.set_title("분야별 이야기 수", loc="left", fontsize=9, color=TEXT)
-        ax2.tick_params(labelsize=7)
-        ax2.xaxis.set_major_locator(MaxNLocator(integer=True))
-        pg.y -= ax_h + 0.03
-        pg.text("가장 많이 다뤄진 이야기 TOP 10", size=10, bold=True)
-        pg.y -= 0.004
-        for i, c in enumerate(data["top"]):
-            if pg.y < 0.08:
-                pg.close(); pno += 1; pg = Page(pdf, "가장 많이 다뤄진 이야기 (계속)", pno)
-            story_lines(pg, c, i + 1)
-        pg.close()
-        # 이번 주 흐름
-        wk = data.get("weekly") or {}
-        if wk.get("top"):
-            pno += 1
-            d0, d1 = wk["days"][0][5:].replace("-", "/"), wk["days"][-1][5:].replace("-", "/")
-            pg = Page(pdf, f"이번 주 흐름 ({d0}~{d1}, {wk['n_days']}일치)", pno)
-            pg.text("오늘 뉴스는 이번 주 흐름과 어떻게 이어지나" + (" (AI 분석)" if wk.get("llm") else ""), size=10, bold=True)
-            for x in (wk.get("llm") or wk["insights"]):
-                pg.text("• " + x, size=8.4, indent=0.01, width=102)
-            pg.y -= 0.012
-            # 흐름 타임라인 (가로 막대) — 2026-12 추가
-            tops = wk["top"][:7]
-            if tops and pg.y > 0.35:
-                pg.text("흐름 타임라인 (칸 숫자 = 그날 화제도)", size=10, bold=True)
-                gh = 0.028 * len(tops) + 0.03
-                ax = pg.fig.add_axes([0.36, pg.y - gh, 0.56, gh - 0.01])
-                nd = len(wk["days"]); mx = max([1] + [v for t in tops for v in t["series"]])
-                SC = {"확대": NEW, "새 흐름": ACC, "지속": "#1baf7a", "재부상": "#6250d6"}
-                for r, t in enumerate(tops):
-                    col = SC.get(t["status"], MUTED)
-                    on = [v > 0 for v in t["series"]]
-                    if any(on):
-                        fi, la = on.index(True), len(on) - 1 - on[::-1].index(True)
-                        ax.plot([fi, la], [r, r], color=col, lw=1, alpha=0.35)
-                    for k, v in enumerate(t["series"]):
-                        if v:
-                            ax.add_patch(plt.Rectangle((k - 0.45, r - 0.32), 0.9, 0.64, color=col, alpha=0.35 + 0.65 * v / mx, lw=0))
-                            ax.text(k, r, str(v), ha="center", va="center", fontsize=6, color="white", fontweight="bold")
-                    lab = (t.get("label") or t["title"])
-                    pg.fig.text(0.06, pg.y - 0.01 - (r + 0.5) * (gh - 0.01) / len(tops), f"{r + 1}. {lab[:24]}{'…' if len(lab) > 24 else ''}",
-                                fontsize=7, va="center", color=TEXT)
-                ax.set_xlim(-0.6, nd - 0.4); ax.set_ylim(len(tops) - 0.5, -0.5)
-                ax.set_xticks(range(nd)); ax.set_xticklabels([x[5:].replace("-", "/") for x in wk["days"]], fontsize=6.5)
-                ax.set_yticks([]); [ax.spines[sp].set_visible(False) for sp in ("left", "top", "right")]
-                pg.y -= gh + 0.02
-            pg.text("이번 주 가장 임팩트 있는 흐름", size=10, bold=True)
-            pg.y -= 0.004
-            for i, t in enumerate(wk["top"]):
-                if pg.y < 0.1:
-                    pg.close(); pno += 1; pg = Page(pdf, "이번 주 흐름 (계속)", pno)
-                pg.text(f"{i + 1}. [{t['status']}] " + (f"{t['label']} — " if t.get("label") else "") + t["title"],
-                        size=8.6, bold=True, url=t["link"], width=100)
-                days_s = " ".join(f"{d[5:].replace('-', '/')}:{v}" for d, v in zip(wk["days"], t["series"]))
-                pg.text(f"{len(t['days'])}일 · {t['n_sources']}개 매체 · 임팩트 {t['impact']} · 핵심어 {', '.join('사건·파문' if k == EVENT else k for k in t['keywords']) or '-'}",
-                        size=7.2, color=MUTED, indent=0.02, lh=0.014)
-                pg.text(f"{t['note']} · 날짜별 화제도 {days_s}", size=7.4, color=SUB, indent=0.02, lh=0.0135, width=110)
-                pg.y -= 0.006
-            mom = [m for m in wk.get("momentum", []) if m["delta"]][:8]
-            H = data.get("heat") or {}
-            if H.get("rows"):   # 기업×날짜 히트맵 — 2026-12 추가
-                if pg.y < 0.32:
-                    pg.close(); pno += 1; pg = Page(pdf, "기업 언급 히트맵 (최근 7일)", pno)
-                pg.y -= 0.008
-                pg.text("최근 7일 기업 언급 히트맵 (이야기 수)", size=10, bold=True)
-                rows = H["rows"][:12]
-                hh = 0.018 * len(rows) + 0.03
-                ax = pg.fig.add_axes([0.16, pg.y - hh, 0.7, hh - 0.01])
-                import numpy as _np
-                M = _np.array([r["vals"] for r in rows], dtype=float)
-                ax.imshow(M, aspect="auto", cmap="Blues", vmin=0, vmax=max(1, M.max()))
-                for i in range(M.shape[0]):
-                    for j in range(M.shape[1]):
-                        if M[i, j]:
-                            ax.text(j, i, int(M[i, j]), ha="center", va="center", fontsize=6,
-                                    color="white" if M[i, j] > M.max() * 0.55 else TEXT)
-                ax.set_yticks(range(len(rows))); ax.set_yticklabels([r["name"] for r in rows], fontsize=7)
-                ax.set_xticks(range(len(H["x"]))); ax.set_xticklabels([x[5:].replace("-", "/") for x in H["x"]], fontsize=6.5)
-                ax.tick_params(length=0); [ax.spines[sp].set_visible(False) for sp in ax.spines]
-                pg.y -= hh + 0.015
-            if mom and pg.y > 0.15:
-                pg.y -= 0.008
-                pg.text("기업 언급 변화 (오늘 / 이전 평균)", size=10, bold=True)
-                pg.text("   ".join(f"{m['name']} {'▲' if m['delta'] > 0 else '▼'} {m['today']}/{m['avg']:g}" for m in mom),
-                        size=8.2, color=SUB, width=104)
-            pg.close()
-        # 분야별
-        pno += 1
-        pg = Page(pdf, "분야별 뉴스", pno)
-        for cat, cl in data["by_cat"].items():
-            if not cl:
-                continue
-            if pg.y < 0.12:
-                pg.close(); pno += 1; pg = Page(pdf, "분야별 뉴스 (계속)", pno)
-            pg.text(f"■ {cat} ({len(cl)})", size=10, bold=True, color=ACC)
-            for c in cl[:8]:
-                if pg.y < 0.08:
-                    pg.close(); pno += 1; pg = Page(pdf, f"분야별 뉴스 · {cat} (계속)", pno)
-                story_lines(pg, c)
-            pg.y -= 0.008
-        if data["official"]:
-            if pg.y < 0.2:
-                pg.close(); pno += 1; pg = Page(pdf, "공식 발표", pno)
-            pg.text("■ 공식 발표 (기업 블로그, 최근 7일)", size=10, bold=True, color=ACC)
-            for o in data["official"]:
-                if pg.y < 0.08:
-                    pg.close(); pno += 1; pg = Page(pdf, "공식 발표 (계속)", pno)
-                pg.text(("[NEW] " if o["new"] else "· ") + o["title"], size=8.6, bold=True, url=o["link"])
-                pg.text(f"{o['feed']} · {(o['published'] or '')[:10]}", size=7.2, color=MUTED, indent=0.02, lh=0.014)
-        if data.get("papers"):   # 2026-12 추가
-            if pg.y < 0.2:
-                pg.close(); pno += 1; pg = Page(pdf, "오늘의 논문", pno)
-            pg.y -= 0.008
-            pg.text("■ 오늘의 논문 (Hugging Face Daily Papers, 추천 순)", size=10, bold=True, color=ACC)
-            for p_ in data["papers"]:
-                if pg.y < 0.08:
-                    pg.close(); pno += 1; pg = Page(pdf, "오늘의 논문 (계속)", pno)
-                pg.text(f"▲{p_.get('upvotes', 0)}  {p_['title']}", size=8.4, bold=True, url=p_["link"])
-        pg.close()
-    return path
 
 
 # ---------------------------------------------------------------------------
@@ -1462,12 +1251,7 @@ def main(argv=None):
     meta = {"date": now.strftime("%Y-%m-%d"), "weekday": wd, "month": now.strftime("%Y-%m"),
             "pdf_name": f"{now:%m%d}_{wd}{suffix}.pdf", "html_name": dated.name, "generated": data["generated"],
             "articles": data["n_articles"], "stories": data["n_stories"], "pdf": False}
-    if not args.no_pdf:
-        try:
-            render_pdf(data, out / "latest.pdf")
-            meta["pdf"] = True
-        except Exception as e:
-            log(f"PDF 생성 실패: {e}")
+    # PDF는 daily_digest/print_pdf.py 가 웹페이지를 인쇄해 latest.pdf 로 만들고 latest.json 의 pdf 를 true 로 바꿉니다.
     (out / "latest.json").write_text(json.dumps(meta, ensure_ascii=False, indent=1), encoding="utf-8")
 
     if not args.demo:

@@ -106,7 +106,12 @@ header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padd
 .top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
 .top .site a:hover,.top .site a:active{color:var(--fg)}
 .site .bar{color:var(--line);font-weight:400}
-@media print{.site{display:none}}
+/* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history 로 이동 (리서치 index.html 과 같은 모양, 2026-12) */
+.top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
+  border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}
+.top .gh:hover,.top .gh:active{border-color:var(--sub)}
+.top .gh.on{border-color:var(--acc);background:rgba(122,162,255,.15)}
+@media print{.site,.top .gh{display:none}}
 @media (max-width:480px){.top .date{display:none}}
 .top .date{color:var(--sub);font-size:13px;margin-left:8px}
 .top .sp{flex:1}
@@ -128,7 +133,8 @@ iframe.on{visibility:visible;z-index:1}
 </style></head>
 <body>
 <header>
-  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a></h1><span class="date" id="today"></span><span class="sp"></span>
+  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a></h1>
+    <a class="gh" href="__RESEARCH__#git-history" title="커밋 기록 (reports·research)" aria-label="커밋 기록">🌿</a><span class="date" id="today"></span><span class="sp"></span>
     <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
     <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a></div>
   <nav id="tabs"></nav>

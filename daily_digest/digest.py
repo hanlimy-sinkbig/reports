@@ -100,7 +100,7 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
 .top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
-/* 사이트 전환 "데일리 리포트 | 리서치" (리서치 저장소 index.html 과 같은 모양) */
+/* 사이트 전환 "데일리 리포트 | 리서치 | 업무_공개" (리서치 저장소 index.html 과 같은 모양) */
 .site{display:flex;align-items:baseline;gap:8px}
 .site .cur{color:var(--fg)}
 .top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
@@ -133,7 +133,7 @@ iframe.on{visibility:visible;z-index:1}
 </style></head>
 <body>
 <header>
-  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a></h1>
+  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/work_public/">업무_공개</a></h1>
     <a class="gh" href="__RESEARCH__#git-history" title="커밋 기록 (reports·research)" aria-label="커밋 기록">🌿</a><span class="date" id="today"></span><span class="sp"></span>
     <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
     <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a></div>

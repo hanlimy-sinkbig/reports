@@ -1,7 +1,7 @@
 # daily_digest — 데일리 리포트 통합 페이지
 
 - 페이지: https://hanlimy-sinkbig.github.io/reports/ (상단 탭: 📈 시장 브리핑 · 🤖 AI 뉴스 · 🎓 교육·입시 · ⚾ 야구 · 🍚 오늘의 식단)
-- 맨 위 왼쪽 `데일리 리포트 | 리서치`로 리서치 사이트(https://hanlimy-sinkbig.github.io/research/)와 오갑니다. 통합 페이지(셸)에만 있고 PDF로 인쇄하는 `page.html`에는 없습니다.
+- 맨 위 왼쪽 `리포트 | 리서치 | 업무_공개`로 다른 사이트와 오갑니다. 옆의 🌿 는 커밋 기록(리서치 사이트 `#git-history/reports`), 그 옆은 최종 갱신 시각(탭 중 가장 최근에 새로 만든 리포트)입니다. `digest.py` 를 고쳐 main 에 올리면 `digest_shell.yml` 이 게시본 index.html 만 다시 만들어 바로 반영합니다. 통합 페이지(셸)에만 있고 PDF로 인쇄하는 `page.html`에는 없습니다.
 - 실행: `.github/workflows/daily_digest.yml` — 매일 06:05 KST에 5개 생성기를 차례로 실행한 뒤 `digest.py`로 통합 페이지를 만들어 게시
 
 ## 동작

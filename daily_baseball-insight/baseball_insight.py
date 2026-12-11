@@ -483,7 +483,7 @@ def fetch_news(label: str, q: str, limit: int = 10, lang: str = "ko", days: int 
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
         key = re.sub(r"\W", "", title)[:28]
-        if not title or key in seen:
+        if not title or key in seen or F.junk_title(title, src):   # "프로야구" 같은 코너 이름 거름
             continue
         tier = O.tier(src, src_url)
         if known_only:

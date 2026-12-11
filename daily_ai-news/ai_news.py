@@ -259,6 +259,8 @@ def fetch_feed(feed) -> list[dict]:
         source = src0 or name
         if source and title.endswith(" - " + source):
             title = title[: -len(source) - 3]
+        if F.junk_title(title, source):
+            continue
         summary = _clean(_text(it, "description", "summary", "content"))
         if summary.startswith(title[:30]):  # Google News 는 설명=제목+링크
             summary = ""

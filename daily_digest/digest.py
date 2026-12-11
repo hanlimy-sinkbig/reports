@@ -9,6 +9,7 @@
 latest.pdf · latest.json · archive/ 는 그대로 두므로 아이패드 단축어 경로도 바뀌지 않습니다.
 
 사용: python daily_digest/digest.py --site _site
+      python daily_digest/digest.py --site _site --shell-only   (상단 모양만 바꿨을 때, 리포트·갱신 시각은 그대로)
   오늘 실행 결과는 환경변수 OUTCOME_<이름 대문자, - 는 _>(success/failure)로 받습니다.
   예: OUTCOME_DAILY_MARKET_BRIEF=failure  (GitHub Actions 의 steps.<id>.outcome)
 """
@@ -47,7 +48,7 @@ def redirect_tab(name: str) -> str:
 if (window.top !== window.self) location.replace("page.html" + location.search);
 else location.replace("../#{name}");
 </script></head><body style="font-family:-apple-system,sans-serif;padding:24px">
-<a href="../#{name}">데일리 리포트로 이동</a></body></html>
+<a href="../#{name}">리포트로 이동</a></body></html>
 """
 
 
@@ -89,7 +90,7 @@ def shell(meta: dict) -> str:
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<title>데일리 리포트</title>
+<title>리포트</title>
 <style>
 /* 어두운 화면 고정 (2026-12, 리서치 사이트·각 탭과 같게) */
 :root{color-scheme:dark;--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}
@@ -100,20 +101,25 @@ body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
 .top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
-/* 사이트 전환 "데일리 리포트 | 리서치 | 업무_공개" (리서치 저장소 index.html 과 같은 모양) */
+/* 사이트 전환 "리포트 | 리서치 | 업무_공개" (리서치 저장소 index.html 과 같은 모양) */
 .site{display:flex;align-items:baseline;gap:8px}
 .site .cur{color:var(--fg)}
 .top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
 .top .site a:hover,.top .site a:active{color:var(--fg)}
 .site .bar{color:var(--line);font-weight:400}
-/* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history 로 이동 (리서치 index.html 과 같은 모양, 2026-12) */
+/* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history/reports 로 이동 (리서치 index.html 과 같은 모양, 2026-12) */
 .top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
   border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}
 .top .gh:hover,.top .gh:active{border-color:var(--sub)}
 .top .gh.on{border-color:var(--acc);background:rgba(122,162,255,.15)}
 @media print{.site,.top .gh{display:none}}
-@media (max-width:480px){.top .date{display:none}}
-.top .date{color:var(--sub);font-size:13px;margin-left:8px}
+/* 최종 갱신 시각 — 세 사이트(리포트·리서치·업무_공개) 같은 모양. 폰에서는 "갱신"·요일을 빼고 날짜/시각 두 줄로, 사이트 이름도 조금 작게 (2026-12) */
+.top .upd{align-self:center;color:var(--sub);font-size:13px;white-space:nowrap}
+.top .upd .l{margin-right:4px}
+.top .upd .hm{margin-left:4px}
+@media (max-width:520px){.top{gap:8px}.top .site{gap:6px}.top h1,.top .site a{font-size:16px}
+  .top .upd{font-size:10.5px;line-height:1.15;text-align:center}.top .upd .l,.top .upd .wd{display:none}.top .upd .hm{display:block;margin:0}.top .xs{display:none}}
+@media print{.top .upd{display:none}}
 .top .sp{flex:1}
 .top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
 nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
@@ -133,10 +139,10 @@ iframe.on{visibility:visible;z-index:1}
 </style></head>
 <body>
 <header>
-  <div class="top"><h1 class="site"><span class="cur" aria-current="page">데일리 리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/work_public/">업무_공개</a></h1>
-    <a class="gh" href="__RESEARCH__#git-history" title="커밋 기록 (reports·research)" aria-label="커밋 기록">🌿</a><span class="date" id="today"></span><span class="sp"></span>
+  <div class="top"><h1 class="site"><span class="cur" aria-current="page">리포트</span><span class="bar" aria-hidden="true">|</span><a href="__RESEARCH__">리서치</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/work_public/">업무_공개</a></h1>
+    <a class="gh" href="__RESEARCH__#git-history/reports" title="커밋 기록 (reports)" aria-label="커밋 기록">🌿</a><span class="upd" id="upd" title="마지막으로 새 리포트를 만든 시각"></span><span class="sp"></span>
     <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
-    <a href="#" id="arch" target="_blank" rel="noopener">지난 리포트</a></div>
+    <a href="#" id="arch" target="_blank" rel="noopener">지난<span class="xs"> 리포트</span></a></div>
   <nav id="tabs"></nav>
 </header>
 <main id="main"></main>
@@ -144,9 +150,15 @@ iframe.on{visibility:visible;z-index:1}
 const TABS = __DATA__;
 const BUILT = "__BUILT__";
 const W = ["일","월","화","수","목","금","토"];
-const d0 = new Date();
-document.getElementById("today").textContent =
-  `${d0.getMonth()+1}월 ${d0.getDate()}일 (${W[d0.getDay()]})`;
+// 최종 갱신: 탭들 중 가장 최근에 새로 만든 리포트 시각 (없으면 통합 페이지를 만든 시각)
+(() => {
+  const last = TABS.map(t => t.updated).filter(Boolean).sort().pop() || BUILT;
+  if (!last) return;
+  const t = new Date(last), p = n => String(n).padStart(2, "0");
+  const hm = `${p(t.getHours())}:${p(t.getMinutes())}`;
+  document.getElementById("upd").innerHTML =
+    `<span class="l">갱신</span>${t.getMonth()+1}/${t.getDate()}<span class="wd">(${W[t.getDay()]})</span>${hm === "00:00" ? "" : `<span class="hm">${hm}</span>`}`;
+})();
 
 function when(iso) {
   if (!iso) return "기록 없음";
@@ -190,7 +202,7 @@ function show(id, push) {
   nav.querySelector(`button[data-id="${id}"]`).scrollIntoView({block: "nearest", inline: "nearest"});
   document.getElementById("pdf").href = `${id}/latest.pdf`;
   document.getElementById("arch").href = `${id}/archive/`;
-  document.title = `${t.label} · 데일리 리포트`;
+  document.title = `${t.label} · 리포트`;
   if (push && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
   store("digest-tab", id);
 }
@@ -202,8 +214,10 @@ show(location.hash.slice(1) || store("digest-tab") || TABS[0].id);
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="데일리 리포트 통합 페이지")
+    ap = argparse.ArgumentParser(description="리포트 통합 페이지")
     ap.add_argument("--site", default="_site")
+    ap.add_argument("--shell-only", action="store_true",
+                    help="리포트는 그대로 두고 통합 페이지(index.html)만 다시 만듦 (digest_shell.yml)")
     args = ap.parse_args(argv)
     site = Path(args.site)
     now = dt.datetime.now(KST).replace(microsecond=0)
@@ -213,6 +227,11 @@ def main(argv=None):
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except Exception:
         meta = {}
+
+    if args.shell_only:
+        (site / "index.html").write_text(shell(meta), encoding="utf-8")
+        print("통합 페이지만 다시 만듦:", site / "index.html")
+        return
 
     for name, label, _, _ in REPORTS:
         d = site / name

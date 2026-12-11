@@ -95,6 +95,33 @@ def clean(s: str, n: int = 200) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+# 기사가 아닌 제목(언론사 첫 화면·시세 페이지·코너 이름 등). 2026-12-11: "프로야구"·"MarketWatch: Stock Market News - Financial News"·
+# "NextEra Energy, Inc. (NEE) Stock Price and Data" 같은 제목이 기사처럼 실려서 거름.
+_JUNK_RE = re.compile(
+    r"Stock Market News\b.*Financial News|\bFinancial News$|\bStock Price (?:and|&) (?:Data|News|Quote)|"
+    r"\bStock (?:Quote|Price),? (?:History|Chart|Today)\b|\bQuote (?:&|and) (?:History|Chart)\b|"
+    r"^(?:Latest|Breaking|Top) (?:News|Stories|Headlines)\b|\bNews (?:&|and) Updates$|\bHome ?page$|"
+    r"^(?:최신|실시간|주요|전체) ?뉴스$|뉴스 ?홈$", re.I)
+_CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+def junk_title(title: str, source: str = "") -> bool:
+    """기사가 아닌 제목이면 True: 너무 짧음(한글·일본어 6자 미만, 영어 한 단어), 매체 이름과 같음, 첫 화면·시세 페이지 제목."""
+    t = (title or "").strip()
+    core = re.sub(r"\W", "", t)
+    if not core:
+        return True
+    if _CJK_RE.search(t):
+        if len(core) < 6:
+            return True
+    elif len(t.split()) < 2:
+        return True
+    src = re.sub(r"\W", "", source or "").lower()
+    if src and core.lower() in (src, src + "news", "news" + src):
+        return True
+    return bool(_JUNK_RE.search(t))
+
+
 def fetch(name: str, url: str, limit: int = 40, days: float | None = 2, match: re.Pattern | None = None,
           now: dt.datetime | None = None) -> list[dict]:
     """피드 하나 읽기. days: 이보다 오래된 기사는 버림(날짜 없는 기사는 둠). match: 제목+요약 앞부분이 맞는 기사만."""
@@ -123,6 +150,8 @@ def fetch(name: str, url: str, limit: int = 40, days: float | None = 2, match: r
         src, src_url = source_of(it)
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
+        if junk_title(title, src or name):
+            continue
         pub = parse_date(_text(it, "pubDate", "published", "updated", "date"))
         if days is not None and pub and now - pub > dt.timedelta(days=days):
             continue

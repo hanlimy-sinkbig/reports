@@ -67,7 +67,7 @@ SEC_UA = {"User-Agent": os.environ.get("SEC_CONTACT", "").strip() or "hanlimy-si
           "Accept-Encoding": "gzip, deflate"}
 # 티커 → SEC CIK (www.sec.gov 의 전체 목록이 막힐 때 씀. 받은 자료의 tickers 로 한 번 더 확인)
 CIK = {"AAPL": 320193, "MSFT": 789019, "NVDA": 1045810, "AVGO": 1730168, "ORCL": 1341439, "AMD": 2488, "CRM": 1108524,
-       "ADBE": 796343, "CSCO": 858877, "QCOM": 804328, "MU": 723125, "INTC": 50863, "GOOGL": 1652044, "META": 1326801,
+       "ADBE": 796343, "CSCO": 858877, "QCOM": 804328, "MU": 723125, "INTC": 50863, "LRCX": 707549, "SNDK": 2023554, "GOOGL": 1652044, "META": 1326801,
        "NFLX": 1065280, "TMUS": 1283699, "AMZN": 1018724, "TSLA": 1318605, "HD": 354950, "MCD": 63908, "NKE": 320187,
        "JPM": 19617, "V": 1403161, "MA": 1141391, "BAC": 70858, "GS": 886982, "LLY": 59478, "UNH": 731766, "JNJ": 200406,
        "ABBV": 1551152, "MRK": 310158, "GE": 40545, "CAT": 18230, "BA": 12927, "RTX": 101829, "WMT": 104169, "COST": 909832,
@@ -130,6 +130,8 @@ def week_schedule(now: dt.datetime, earnings: list[dict]) -> dict:
     ev.sort(key=lambda x: x["kst"])
     for x in ev:
         x["day"], x["time"] = x["kst"][:10], ("" if x["kst"].endswith("99:99") else x["kst"][11:])
+        if not x["time"]:            # "99:99" 는 정렬용(시각 모르는 실적을 그날 맨 뒤로) — 저장할 때는 날짜만 남김
+            x["kst"] = x["day"]
     return {"events": ev, "stale": start.date().isoformat() > ECON_UNTIL}
 
 
@@ -251,6 +253,15 @@ def dart_filings(get, key: str, universe: dict, cache_dir: Path, days: int = FIL
         res = [f for lst in ex.map(one, list(codes)) for f in lst]
     if errs and not res:
         raise RuntimeError("DART 조회 실패: " + "; ".join(sorted(set(errs))[:3]))
+    # 같은 날 같은 회사가 같은 제목으로 여러 번 낸 공시(예: 주식매수선택권 정정 8건)는 한 줄로 묶고 건수만 표시 (2026-12-11)
+    grouped: dict[tuple, dict] = {}
+    for f in res:
+        k = (f["ticker"], f["title"], f["date"])
+        if k in grouped:
+            grouped[k]["n"] = grouped[k].get("n", 1) + 1
+        else:
+            grouped[k] = f
+    res = list(grouped.values())
     res.sort(key=lambda f: (f["date"], f["hot"]), reverse=True)
     log(f"DART 공시: {len(res)}건")
     return res

@@ -109,6 +109,7 @@ US_UNIVERSE = {
     "CRM": ("세일즈포스", "정보기술", 0.25), "ADBE": ("어도비", "정보기술", 0.16),
     "CSCO": ("시스코", "정보기술", 0.27), "QCOM": ("퀄컴", "정보기술", 0.18),
     "MU": ("마이크론", "정보기술", 0.2), "INTC": ("인텔", "정보기술", 0.15),
+    "LRCX": ("램리서치", "정보기술", 0.2), "SNDK": ("샌디스크", "정보기술", 0.08),
     "GOOGL": ("알파벳", "커뮤니케이션", 3.0), "META": ("메타", "커뮤니케이션", 1.8),
     "NFLX": ("넷플릭스", "커뮤니케이션", 0.5), "TMUS": ("T-모바일", "커뮤니케이션", 0.27),
     "AMZN": ("아마존", "임의소비재", 2.4), "TSLA": ("테슬라", "임의소비재", 1.3),
@@ -158,6 +159,8 @@ CROSS_LINKS = {
     "AAPL": ["009150.KS", "QCOM", "005930.KS"],
     "TSLA": ["373220.KS", "006400.KS", "247540.KQ", "005380.KS"],
     "INTC": ["005930.KS", "AMD"],
+    "LRCX": ["042700.KS", "005930.KS", "000660.KS"],
+    "SNDK": ["MU", "005930.KS", "000660.KS"],
     "META": ["000660.KS", "GOOGL"],
     "MSFT": ["ORCL", "034020.KS", "267260.KS"],
     "GOOGL": ["000660.KS", "035420.KS"],
@@ -175,7 +178,7 @@ CROSS_LINKS = {
 NAMES_EN = {  # 미국 종목 뉴스 검색용 영문명
     "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "Nvidia", "AVGO": "Broadcom", "ORCL": "Oracle",
     "AMD": "AMD", "CRM": "Salesforce", "ADBE": "Adobe", "CSCO": "Cisco", "QCOM": "Qualcomm",
-    "MU": "Micron", "INTC": "Intel", "GOOGL": "Alphabet Google", "META": "Meta Platforms",
+    "MU": "Micron", "INTC": "Intel", "LRCX": "Lam Research", "SNDK": "Sandisk", "GOOGL": "Alphabet Google", "META": "Meta Platforms",
     "NFLX": "Netflix", "TMUS": "T-Mobile", "AMZN": "Amazon", "TSLA": "Tesla", "HD": "Home Depot",
     "MCD": "McDonald's", "NKE": "Nike", "JPM": "JPMorgan", "V": "Visa", "MA": "Mastercard",
     "BAC": "Bank of America", "GS": "Goldman Sachs", "LLY": "Eli Lilly", "UNH": "UnitedHealth",
@@ -397,6 +400,8 @@ def google_news(query: str, lang: str, limit: int) -> list[dict]:
         src, src_url = F.source_of(it)
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
+        if F.junk_title(title, src):         # 기사가 아닌 시세·첫 화면 제목
+            continue
         tier = O.tier(src, src_url)          # 허용 매체(outlets.py)만 — 목록 밖은 건너뜀
         O.note(bool(tier), src)
         if not tier:
@@ -1163,7 +1168,7 @@ function heatCell(v, lim){ if(v==null) return '<td class="muted">–</td>';
 
 // ---------- ⑥ 공시 (④에서도 씀) ----------
 function filingLi(x){const t=x.title||(x.form_ko+(x.items&&x.items.length?' · '+x.items.join(', '):''));
-  return `<li>${x.hot?'<span class="hot">주요</span>':''}<b>${esc(x.name)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(t)}</a>
+  return `<li>${x.hot?'<span class="hot">주요</span>':''}<b>${esc(x.name)}</b> <a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(t)}</a>${x.n>1?` <span class="m">×${x.n}건</span>`:''}
    <span class="m">${x.form?esc(x.form)+' · ':''}${esc((x.date||'').slice(5).replace('-','/'))}</span></li>`;}
 (function(){const st=D.extra_status||{};
   const box=(id,arr,key,empty)=>{const el=document.getElementById(id);

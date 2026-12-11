@@ -103,7 +103,7 @@ def fetch_news(label: str, q: str, limit: int = 8) -> list[dict]:
         if src and title.endswith(" - " + src):
             title = title[: -len(src) - 3]
         key = re.sub(r"\W", "", title)[:30]
-        if not title or key in seen:
+        if not title or key in seen or F.junk_title(title, src):
             continue
         tier = O.tier(src, src_url)          # 허용 매체(outlets.py)만 — 목록 밖은 건너뜀
         O.note(bool(tier), src)

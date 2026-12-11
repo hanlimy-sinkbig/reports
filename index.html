@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>리포트</title>
+<style>
+/* 어두운 화면 고정 (2026-12, 리서치 사이트·각 탭과 같게) */
+:root{color-scheme:dark;--bg:#111318;--fg:#e8eaee;--sub:#9aa1ad;--line:#2a2f38;--card:#191c22;--acc:#7aa2ff;--warn:#f0b45a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padding:env(safe-area-inset-top) 0 0}
+.top{display:flex;align-items:baseline;gap:10px;padding:10px 16px 4px}
+.top h1{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+/* 사이트 전환 "리포트 | 리서치 | 업무_공개" (리서치 저장소 index.html 과 같은 모양) */
+.site{display:flex;align-items:baseline;gap:8px}
+.site .cur{color:var(--fg)}
+.top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
+.top .site a:hover,.top .site a:active{color:var(--fg)}
+.site .bar{color:var(--line);font-weight:400}
+/* 상단(사이트 전환·탭 줄)은 글자 선택·드래그 안 되게, 커서는 기본 화살표 (링크·버튼만 손가락) (2026-12) */
+header{-webkit-user-select:none;user-select:none;cursor:default}
+.top a,nav button{cursor:pointer;-webkit-user-drag:none}
+/* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history/reports 로 이동 (리서치 index.html 과 같은 모양, 2026-12) */
+.top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
+  border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}
+.top .gh:hover,.top .gh:active{border-color:var(--sub)}
+.top .gh.on{border-color:var(--acc);background:rgba(122,162,255,.15)}
+@media print{.site,.top .gh{display:none}}
+/* 최종 갱신 시각 — 세 사이트(리포트·리서치·업무_공개) 같은 모양. 폰에서는 "갱신"·요일을 빼고 날짜/시각 두 줄로, 사이트 이름도 조금 작게 (2026-12) */
+.top .upd{align-self:center;color:var(--sub);font-size:13px;white-space:nowrap}
+.top .upd .l{margin-right:4px}
+.top .upd .hm{margin-left:4px}
+@media (max-width:520px){.top{gap:8px}.top .site{gap:6px}.top h1,.top .site a{font-size:16px}
+  .top .upd{font-size:10.5px;line-height:1.15;text-align:center}.top .upd .l,.top .upd .wd{display:none}.top .upd .hm{display:block;margin:0}.top .xs{display:none}}
+@media print{.top .upd{display:none}}
+.top .sp{flex:1}
+.top a{color:var(--acc);font-size:13px;text-decoration:none;white-space:nowrap}
+nav{display:flex;gap:4px;overflow-x:auto;padding:4px 10px 0;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:none;border:0;background:none;color:var(--sub);font:inherit;cursor:pointer;
+  padding:8px 12px 9px;border-bottom:3px solid transparent;text-align:left;line-height:1.2}
+nav button b{display:block;font-size:15px;font-weight:600}
+nav button small{display:block;font-size:11px;margin-top:2px;opacity:.85}
+nav button.on{color:var(--fg);border-bottom-color:var(--acc)}
+nav button.on b{color:var(--acc)}
+nav button .w{color:var(--warn)}
+main{flex:1;position:relative;min-height:0}
+/* display 대신 visibility 로 숨김: 아이폰·아이패드 사파리에서 display 전환 시 이전 탭 화면이 남아 보이는 문제 방지 */
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg);visibility:hidden;z-index:0}
+iframe.on{visibility:visible;z-index:1}
+.empty{padding:40px 20px;color:var(--sub);text-align:center}
+</style></head>
+<body>
+<header>
+  <div class="top"><h1 class="site"><span class="cur" aria-current="page">리포트</span><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/research/">리서치</a><span class="bar" aria-hidden="true">|</span><a href="https://hanlimy-sinkbig.github.io/work_public/">업무_공개</a></h1>
+    <a class="gh" href="https://hanlimy-sinkbig.github.io/research/#git-history/reports" title="커밋 기록 (reports)" aria-label="커밋 기록">🌿</a><span class="upd" id="upd" title="마지막으로 새 리포트를 만든 시각"></span><span class="sp"></span>
+    <a href="#" id="pdf" target="_blank" rel="noopener">PDF</a>
+    <a href="#" id="arch" target="_blank" rel="noopener">지난<span class="xs"> 리포트</span></a></div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"></main>
+<script>
+const TABS = [{"id": "daily_market-brief", "label": "시장 브리핑", "icon": "📈", "cycle": "평일", "updated": "2026-12-11T07:21:00+09:00", "status": "skipped"}, {"id": "daily_ai-news", "label": "AI 뉴스", "icon": "🤖", "cycle": "매일", "updated": "2026-12-12T07:10:00+09:00", "status": "success"}, {"id": "daily_edu-insight", "label": "교육·입시", "icon": "🎓", "cycle": "매일", "updated": "2026-12-12T07:11:00+09:00", "status": "success"}, {"id": "daily_baseball-insight", "label": "야구", "icon": "⚾", "cycle": "매일", "updated": "2026-12-12T07:11:00+09:00", "status": "success"}, {"id": "daily_meal-plan", "label": "오늘의 식단", "icon": "🍚", "cycle": "매일", "updated": "2026-12-12T07:11:00+09:00", "status": "success"}];
+const BUILT = "2026-12-12T07:11:58+09:00";
+const W = ["일","월","화","수","목","금","토"];
+// 최종 갱신: 탭들 중 가장 최근에 새로 만든 리포트 시각 (없으면 통합 페이지를 만든 시각)
+(() => {
+  const last = TABS.map(t => t.updated).filter(Boolean).sort().pop() || BUILT;
+  if (!last) return;
+  const t = new Date(last), p = n => String(n).padStart(2, "0");
+  const hm = `${p(t.getHours())}:${p(t.getMinutes())}`;
+  document.getElementById("upd").innerHTML =
+    `<span class="l">갱신</span>${t.getMonth()+1}/${t.getDate()}<span class="wd">(${W[t.getDay()]})</span>${hm === "00:00" ? "" : `<span class="hm">${hm}</span>`}`;
+})();
+
+function when(iso) {
+  if (!iso) return "기록 없음";
+  const t = new Date(iso), now = new Date();
+  const hm = `${String(t.getHours()).padStart(2,"0")}:${String(t.getMinutes()).padStart(2,"0")}`;
+  const tm = hm === "00:00" ? "" : " " + hm;          // 시각 기록이 없는 경우(날짜만)
+  if (t.toDateString() === now.toDateString()) return `오늘${tm}`;
+  return `${t.getMonth()+1}/${t.getDate()}(${W[t.getDay()]})${tm}`;
+}
+function note(t) {
+  if (t.status === "failure") return '<span class="w">⚠ 오늘 실패 · ' + when(t.updated) + '</span>';
+  if (t.status === "skipped") return '휴장 · ' + when(t.updated);
+  return when(t.updated);
+}
+
+const nav = document.getElementById("tabs"), main = document.getElementById("main");
+const frames = {};
+TABS.forEach(t => {
+  const b = document.createElement("button");
+  b.dataset.id = t.id;
+  b.innerHTML = `<b>${t.icon} ${t.label}</b><small>${note(t)}</small>`;
+  b.title = t.status === "failure" ? "오늘 생성에 실패해 마지막으로 만든 리포트를 보여줍니다" : "";
+  b.onclick = () => show(t.id, true);
+  nav.appendChild(b);
+});
+
+function store(k, v) { try { v === undefined ? (v = localStorage.getItem(k)) : localStorage.setItem(k, v); } catch (e) { v = null; } return v; }
+
+function show(id, push) {
+  const t = TABS.find(x => x.id === id) || TABS[0];
+  id = t.id;
+  if (!frames[id]) {
+    const f = document.createElement("iframe");
+    f.src = `${id}/page.html?v=${encodeURIComponent(t.updated || BUILT)}`;
+    f.title = t.label;
+    main.appendChild(f);
+    frames[id] = f;
+  }
+  for (const k in frames) frames[k].classList.toggle("on", k === id);
+  nav.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.id === id));
+  nav.querySelector(`button[data-id="${id}"]`).scrollIntoView({block: "nearest", inline: "nearest"});
+  document.getElementById("pdf").href = `${id}/latest.pdf`;
+  document.getElementById("arch").href = `${id}/archive/`;
+  document.title = `${t.label} · 리포트`;
+  if (push && location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
+  store("digest-tab", id);
+}
+window.addEventListener("hashchange", () => show(location.hash.slice(1)));
+show(location.hash.slice(1) || store("digest-tab") || TABS[0].id);
+</script>
+</body></html>

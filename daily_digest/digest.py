@@ -107,6 +107,9 @@ header{flex:none;background:var(--card);border-bottom:1px solid var(--line);padd
 .top .site a{color:var(--sub);font-size:17px;font-weight:600;padding:6px 0;margin:-6px 0}
 .top .site a:hover,.top .site a:active{color:var(--fg)}
 .site .bar{color:var(--line);font-weight:400}
+/* 상단(사이트 전환·탭 줄)은 글자 선택·드래그 안 되게, 커서는 기본 화살표 (링크·버튼만 손가락) (2026-12) */
+header{-webkit-user-select:none;user-select:none;cursor:default}
+.top a,nav button{cursor:pointer;-webkit-user-drag:none}
 /* 🌿 커밋 기록 버튼 — 사이트 전환 옆, 리서치 사이트 #git-history/reports 로 이동 (리서치 index.html 과 같은 모양, 2026-12) */
 .top .gh{align-self:center;display:inline-flex;align-items:center;justify-content:center;min-width:32px;height:28px;padding:0 6px;margin:-4px 0;
   border:1px solid var(--line);border-radius:8px;font-size:15px;line-height:1;color:var(--sub);text-decoration:none}

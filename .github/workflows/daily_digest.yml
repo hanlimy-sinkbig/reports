@@ -1,6 +1,7 @@
 # 데일리 리포트 5종(시장 브리핑·AI 뉴스·교육·입시·야구·오늘의 식단)을 한 번에 만들고
 # 상단 탭으로 바꿔 보는 통합 페이지(https://hanlimy-sinkbig.github.io/reports/)로 게시합니다.
-#  - 매일 06:05 KST 예약 (GitHub 예약 실행이 40~60분씩 늦게 시작해, 08:00 아이패드 단축어 전에 끝나도록 당김 2026-12)
+#  - 매일 06:17 KST 예약 + 07:47 KST 예비 예약 (GitHub 예약 실행이 40분~12시간씩 늦거나 빠져서 2026-12)
+#    예약 실행은 '오늘(06:00 KST 이후) 이미 성공한 실행'이 있으면 바로 건너뜁니다. 수동 실행은 늘 돕니다.
 #  - 시장 브리핑은 주말·한미 동시 휴장일에 스스로 건너뛰고 직전 리포트를 그대로 보여줍니다.
 #  - 리포트 하나가 실패해도 나머지는 게시합니다. 실패한 탭은 마지막 리포트를 보여주고 ⚠ 표시,
 #    작업은 맨 끝에 실패로 끝나 GitHub이 실패 메일을 보냅니다.
@@ -9,7 +10,8 @@ name: daily_digest
 
 on:
   schedule:
-    - cron: "5 21 * * *"      # UTC 매일 21:05 = KST 매일 06:05 (겨울 미국 마감 06:00 이후)
+    - cron: "17 21 * * *"     # UTC 매일 21:17 = KST 매일 06:17 (겨울 미국 마감 06:00 이후, 붐비는 정각·5분 단위 피함)
+    - cron: "47 22 * * *"     # UTC 매일 22:47 = KST 매일 07:47 예비 (위 예약이 이미 돌았으면 건너뜀)
   workflow_dispatch:
     inputs:
       force:
@@ -19,13 +21,39 @@ on:
 
 permissions:
   contents: write
+  actions: read         # 오늘 이미 성공한 실행이 있는지 확인용
 
 concurrency:            # gh-pages 를 쓰는 작업은 순서대로
   group: gh-pages
   cancel-in-progress: false
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: 오늘 이미 만들었는지 확인 (예약 실행만)
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          # 가장 최근의 06:00 KST 이후 (미국 장 마감 뒤)
+          SINCE=$(date -u -d "$(TZ=Asia/Seoul date -d '-6 hours' +%F) 06:00 +0900" +%FT%TZ)
+          N=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/daily_digest.yml/runs?status=success&created=>=${SINCE}&per_page=20" \
+                --jq '[.workflow_runs[] | select(.id != ${{ github.run_id }})] | length')
+          echo "${SINCE} 이후 성공한 실행: ${N}건"
+          if [ "${N:-0}" -gt 0 ]; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::오늘 리포트는 이미 만들어져 이번 예약 실행은 건너뜁니다."
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: check
+    if: needs.check.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:

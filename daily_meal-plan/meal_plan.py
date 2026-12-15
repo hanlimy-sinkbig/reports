@@ -36,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import meal_data as M  # noqa: E402
 import meal_log as L  # noqa: E402
 import meal_price as P  # noqa: E402
+import order_profile as OP  # noqa: E402  (배달 주문 성향 → 균형 맞추기)
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "_shared"))
 import net_retry as NR  # noqa: E402
@@ -104,6 +105,8 @@ def weight(d: dict, month: int) -> float:
 
 
 HIST = L.History()          # 식사 기록 (main 에서 채움). 비어 있으면 기록 반영 없이 짠다.
+ORDER_DISH = OP.dish_mult(M.DISHES)   # 배달 주문이 튀김·패스트푸드에 치우치면: 튀김류 ×0.35, 채소·생선류 ×1.4
+ORDER_DLV = OP.dlv_mult(M.DLV)        # 배달 칸: 많이 시킨 종류 ×0.3, 균형 잡힌 배달 ×2
 
 
 def pick(rng: random.Random, cands: list[int], month: int, avoid: set[int], mult: dict | None = None) -> int | None:
@@ -111,7 +114,7 @@ def pick(rng: random.Random, cands: list[int], month: int, avoid: set[int], mult
     if not pool:
         return None
     mult = mult or {}
-    ws = [weight(M.DISHES[i], month) * mult.get(i, 1.0) for i in pool]
+    ws = [weight(M.DISHES[i], month) * mult.get(i, 1.0) * ORDER_DISH.get(i, 1.0) for i in pool]
     return rng.choices(pool, weights=ws, k=1)[0]
 
 
@@ -119,7 +122,8 @@ def pick_other(rng: random.Random, items: list[dict], month: int, avoid: set[int
     """조리·배달 종류 하나 고르기 (제철이면 자주, 철 지난 건 드물게)"""
     fresh = [i for i in range(len(items)) if not items[i]["season"] or month in items[i]["season"]]   # 철 지난 건 빼고
     pool = [i for i in fresh if i not in avoid] or fresh
-    ws = [(3.0 if month in items[i]["season"] else 0.1) if items[i]["season"] else 1.0 for i in pool]
+    bal = ORDER_DLV if items is M.DLV else {}
+    ws = [((3.0 if month in items[i]["season"] else 0.1) if items[i]["season"] else 1.0) * bal.get(i, 1.0) for i in pool]
     return rng.choices(pool, weights=ws, k=1)[0] if pool else None
 
 
@@ -380,6 +384,7 @@ def build_data(now: dt.datetime, news: dict) -> dict:
         "ctx": build_ctx(now),
         "log": HIST.by_date(), "logsum": HIST.summary(now.date()) if HIST.days else None, "logon": LOG_STATE,
         "prices": PRICES, "pricestate": PRICE_STATE, "boostdays": P.BOOST_DAYS, "mix": week_mix(now.date()),
+        "orders": OP.summary(), "balw": [{str(i): f for i, f in ORDER_DISH.items()}, {}, {str(i): f for i, f in ORDER_DLV.items()}],
     }
 
 
@@ -502,6 +507,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .mixrow .bar i{display:block;height:100%}.mixrow .n{color:var(--text-muted);text-align:right;font-variant-numeric:tabular-nums}
 .mixrow.cur .w{font-weight:700;color:var(--accent)}
 .mixlg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-top:8px}.mixlg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+#orders .mixrow{grid-template-columns:96px 1fr 38px}
 .mixnote{font-size:12.5px;color:var(--text-secondary);margin-top:8px;line-height:1.6}
 .cheapt{font-size:12px;border-radius:999px;padding:0 7px;background:var(--accent-soft);color:var(--home);border:1px solid transparent}
 </style></head><body><div class="wrap">
@@ -512,7 +518,7 @@ __DEMO__
 <nav><a href="#s0">① 오늘</a><a href="#s1">② 테마</a><a href="#s2">③ 식단 달력</a><a href="#s3">④ 음식 뉴스</a><a href="#sall">⑤ 전체 음식</a><a href="#s4">⑥ 식사 균형</a></nav>
 <section id="s0"><h2><span class="num">①</span>오늘</h2>
  <div class="grid2" style="align-items:stretch">
-  <div class="card"><div id="todaybox"></div><div id="logbox"></div>
+  <div class="card"><div id="todaybox"></div><div id="logbox"></div><div id="ordbox"></div>
    <p class="mixnote" style="margin-top:0">메뉴를 누르면 레시피·조리 방법을 볼 수 있습니다. 아래 테마를 고르거나 '추천 다시 받기'를 누르면 오늘 추천도 함께 바뀝니다.</p></div>
   <div class="card"><h3>💰 이번 주 싼 재료 <span class="muted" id="pdate"></span></h3><div id="cheap"></div></div>
  </div></section>
@@ -539,8 +545,11 @@ __DEMO__
   <div class="allhead"><span>메뉴</span><span>난이도</span><span>시간</span><span>방법</span><span>제철</span><span>테마</span></div>
   <div id="alllist"></div><div class="allmore" id="allmore"></div></div></div></section>
 
-<section id="s4" hidden><h2><span class="num">⑥</span>주간 식사 균형 <span class="muted" style="font-weight:400">— 식사 기록 기준</span></h2>
- <div class="card"><div id="mix"></div></div></section>
+<section id="s4" hidden><h2><span class="num">⑥</span>식사 균형</h2>
+ <div class="grid2" style="align-items:stretch">
+  <div class="card" id="mixcard"><h3>📒 주간 식사 균형 <span class="muted">식사 기록 기준</span></h3><div id="mix"></div></div>
+  <div class="card" id="ordcard" hidden><h3>🛵 배달 주문 돌아보기 <span class="muted" id="ordhead"></span></h3><div id="orders"></div></div>
+ </div></section>
 <footer>메뉴를 누르면 🍳 레시피, 📦 조리 방법·쇼핑 검색, 🛵 배달앱 검색어를 볼 수 있습니다. 배달은 음식 종류만 추천하니 가게는 배달앱에서 고르세요.
  달력 아이콘은 그 음식의 작은 테마입니다. 뉴스는 큰 테마를 누르면 그 테마 기사만 보입니다 — 출처: Google News(허용 매체만)·KBS·MBC·SBS·JTBC·YTN·조선·중앙·동아·한겨레·경향·식품음료신문·식품저널·식품외식경제·푸드투데이·농민신문(제목·링크만). 메뉴·레시피 목록 기준일 __UPDATED__ · meal_plan.py</footer>
 </div>
@@ -576,7 +585,7 @@ function planList(ym,kind,ts,v){const key=ym+'|'+kind+'|'+ts.join('+')+'|'+v;if(
  const [y,mo]=ym.split('-').map(Number),nd=new Date(y,mo,0).getDate(),pool=inSeason(kind,poolOf(kind,ts,mo),mo),out=[],L=LIST[kind];
  const rng=seedRng(`list|${key}|${L.length}`),per=Math.min(3,pool.length),keep=per?Math.max(0,Math.min(3,Math.floor(pool.length/per)-1)):0,recent=[];
  const pick=(av,mult)=>{const c=pool.filter(i=>!av.has(i));if(!c.length)return null;
-  const ws=c.map(i=>wgt(L[i],mo,kind)*(mult[i]||1)),tot=ws.reduce((a,b)=>a+b,0);let r=rng()*tot;
+  const BW=(D.balw||[])[kind]||{},ws=c.map(i=>wgt(L[i],mo,kind)*(mult[i]||1)*(BW[i]||1)),tot=ws.reduce((a,b)=>a+b,0);let r=rng()*tot;
   for(let k=0;k<c.length;k++){r-=ws[k];if(r<=0)return c[k];}return c[c.length-1];};
  for(let day=1;day<=nd;day++){const [ate,mult]=kind===0?((D.ctx||{})[`${ym}-${String(day).padStart(2,'0')}`]||[[],{}]):[[],{}];
   const avoid=new Set([...recent.flat(),...ate]),picks=[];
@@ -734,7 +743,8 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
 })();
 // 주간 식사 균형
 (function(){const el=document.getElementById('mix'),W=D.mix||[];
- if(!W.length){const a=document.querySelector('nav a[href="#s4"]');if(a)a.remove();return;}   // 식사 기록이 없으면 구역째 숨김(기록이 쌓이면 자동으로 나타남)
+ if(!W.length){document.getElementById('mixcard').hidden=true;
+  if(!(D.orders||{}).meal){const a=document.querySelector('nav a[href="#s4"]');if(a)a.remove();}return;}   // 식사 기록·배달 주문이 둘 다 없으면 구역째 숨김
  document.getElementById('s4').hidden=false;
  const K=[['meat','고기','#c2410c'],['fish','생선·해산물','#2a78d6'],['veg','채소','#2f8f5b'],['etc','기타','#a8a29e']];
  const md=s=>{const [y,m,d]=s.split('-');return `${+m}/${+d}`};
@@ -749,6 +759,24 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
  else notes.push('메뉴와 연결된 기록이 4끼 이상 쌓이면 비율 해석을 보여 줍니다.');
  el.innerHTML+=`<div class="mixnote">${notes.map(esc).join('<br>')}</div>`;
 })();
+// 배달 주문 돌아보기 (order_profile.py — 음식 종류별 건수만)
+(function(){const O=D.orders;if(!O||!O.meal)return;
+ document.getElementById('s4').hidden=false;document.getElementById('ordcard').hidden=false;
+ const md=s=>{const [,m,d]=s.split('-');return `${+m}/${+d}`},pc=n=>Math.round(100*n/O.meal);
+ document.getElementById('ordhead').textContent=`${md(O.period[0])}~${md(O.period[1])} · ${O.source}`;
+ const G=O.groups,fast=G[0],fish=G.find(g=>g.k==='fish');
+ const rows=G.map(g=>`<div class="mixrow"><span class="w">${esc(g.l)}</span><div class="bar"><i style="width:${(100*g.n/Math.max(...G.map(x=>x.n))).toFixed(1)}%;background:${g.c}"></i></div><span class="n">${g.n}건</span></div>`).join('');
+ const kinds=O.kinds.slice().sort((a,b)=>b.c-a.c).slice(0,5).map(k=>`${esc(k.n)} ${k.c}`).join(' · ');
+ const notes=[`식사 주문 ${O.meal}건 중 <b>튀김·패스트푸드 ${pc(fast.n)}%</b>, 생선·채소 ${pc(fish.n)}% · 많이 시킨 종류: ${kinds}`,
+  O.drink?`식사 말고 커피·음료 주문도 ${O.drink}건 있었어요.`:'',
+  pc(fast.n)>30?'튀김·패스트푸드가 많아서 식단을 이렇게 맞췄습니다: 요리 칸은 튀김류를 3분의 1로 줄이고 채소·생선·두부 메뉴를 1.4배 자주, 🛵 배달 칸은 치킨·햄버거·피자 대신 샐러드·포케·백반·초밥·샤브샤브가 더 자주 나옵니다.':'',
+  '가게 이름·메뉴·금액은 올리지 않고 음식 종류별 건수만 반영합니다.'].filter(Boolean);
+ document.getElementById('orders').innerHTML=rows+`<div class="mixnote">${notes.join('<br>')}</div>`+
+  `<div class="btns" style="margin-top:10px"><button class="th balgo" data-t="균형식">⚖️ 균형식 메뉴 보기</button></div>`;
+ document.getElementById('ordbox').innerHTML=`<div class="logbox">🛵 <b>배달 주문 ${O.meal}건</b> 반영 · 튀김·패스트푸드 ${pc(fast.n)}%, 생선·채소 ${pc(fish.n)}% → 채소·생선 메뉴를 더 자주 추천 <a href="#s4">자세히</a></div>`;
+})();
+document.addEventListener('click',e=>{const b=e.target.closest('.balgo');if(!b)return;e.stopImmediatePropagation();
+ big='요리';sel=['균형식'];try{localStorage.setItem('meal-big',big);}catch(x){}rerender();document.getElementById('s2').scrollIntoView({behavior:'smooth'});},true);
 renderLog();renderThemes();renderV();renderCal();renderAll();renderNews();
 </script></body></html>
 """

@@ -257,8 +257,25 @@ class LiveSource:
             rest = [info(t)[0] for t in todo if t not in idx_names]
             if rest:
                 NR.fail(f"시세·종목 {len(rest)}개({', '.join(rest[:5])}{'…' if len(rest) > 5 else ''})")
+        self._drop_kr_partial_bar(out)
         self._fill_kr_last_bar(out)
         return out
+
+    @staticmethod
+    def _drop_kr_partial_bar(out: dict[str, pd.DataFrame]) -> None:
+        """한국 장중(09:00~15:40 KST)에 실행되면 야후가 오늘의 '미완성 일봉'을 붙여 보냄 → 떼어 냄 (2026-12-21).
+        예약 실행이 09시 넘어 늦게 도는 날, 코스피가 개장 25분 시세로 '직전 거래일 등락'처럼 보이던 문제."""
+        now = dt.datetime.now(KST)
+        if (now.hour, now.minute) >= (15, 40):
+            return
+        today = pd.Timestamp(now.date())
+        dropped = []
+        for t, df in list(out.items()):
+            if (t.endswith((".KS", ".KQ")) or t in ("^KS11", "^KQ11")) and len(df) > 5 and df.index[-1] >= today:
+                out[t] = df[df.index < today]
+                dropped.append(t)
+        if dropped:
+            log(f"한국 장중 미완성 일봉 {len(dropped)}개 제외(오늘 {now:%H:%M} 실행)")
 
     def _fill_kr_last_bar(self, out: dict[str, pd.DataFrame]) -> None:
         """야후가 한국 종목의 '전날 일봉'을 다음 날 아침까지 비워 두는 문제 보정.

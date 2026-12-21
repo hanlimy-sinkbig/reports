@@ -55,6 +55,13 @@ BASEBALL_FEEDS = [
     ("ESPN·CBS Sports", F.gnews("(site:espn.com OR site:cbssports.com) MLB", "en", 2), "mlb"),   # ESPN RSS 가 빈 응답이라 구글 뉴스로
     ("닛칸·스포니치·스포츠호치", F.gnews("(site:nikkansports.com OR site:sponichi.co.jp OR site:hochi.news) プロ野球", "ja", 1), "npb_ja"),
 ]
+# ESPN·CBS 는 'MLB' 로 검색해도 NFL·NBA 기사가 섞여 와서(2026-12-21: 재규어스-텍선스 중계가 헤드라인에) 야구 말이 든 제목만
+MLB_ONLY = re.compile(r"\b(MLB|baseball|pitcher|outfielder|infielder|catcher|shortstop|slugger|bullpen|World Series|spring training|"
+                      r"home runs?|Cy Young|Diamondbacks|Braves|Orioles|Red Sox|Cubs|White Sox|Reds|Guardians|Rockies|Tigers|Astros|"
+                      r"Royals|Angels|Dodgers|Marlins|Brewers|Twins|Mets|Yankees|Athletics|A's|Phillies|Pirates|Padres|Mariners|"
+                      r"Rays|Blue Jays|Nationals)\b", re.I)
+NOT_MLB = re.compile(r"\b(NFL|NBA|NHL|football|basketball|hockey|touchdown|quarterback|Super Bowl|Gametracker)\b", re.I)
+MLB_CHECK_FEEDS = {"ESPN·CBS Sports"}
 KOREAN_MLB_EN = F.query_regex('"Jung Hoo Lee" OR "Jung-hoo Lee" OR "Hyeseong Kim" OR "Hye-seong Kim" OR "Ha-Seong Kim" OR "Ha-seong Kim" OR Korean OR KBO')
 
 
@@ -63,6 +70,8 @@ def news_with_feeds(news: dict) -> dict:
     add: dict[str, list] = {}
     for n, _, target in BASEBALL_FEEDS:
         for x in O.keep(got[n]):          # 허용 매체만
+            if n in MLB_CHECK_FEEDS and (NOT_MLB.search(x["title"]) or not MLB_ONLY.search(x["title"])):
+                continue
             if target:
                 add.setdefault(target, []).append(x)
                 if target == "mlb" and KOREAN_MLB_EN.search(x["title"]):
@@ -402,7 +411,7 @@ def fetch_mlb_moves(now: dt.datetime) -> dict:
 
 
 # ---------------------------------------------------------------- 계약 현황 (KBO: 기사 제목에서)
-_AMT = re.compile(r"(\d+\s*\+\s*\d+|\d+)\s*년[^\d억]{0,12}?(\d+(?:\.\d+)?)\s*억|총액\s*(?:최대\s*)?(\d+(?:\.\d+)?)\s*억|(\d+(?:\.\d+)?)\s*만\s*달러")
+_AMT = re.compile(r"(\d+\s*\+\s*\d+|\d+)\s*년(?!\s*만)[^\d억]{0,12}?(\d+(?:\.\d+)?)\s*억|총액\s*(?:최대\s*)?(\d+(?:\.\d+)?)\s*억|(\d+(?:\.\d+)?)\s*만\s*달러")
 _DEAL_KIND = [("트레이드", "트레이드"), ("비FA", "비FA 다년"), ("다년", "다년계약"), ("재계약", "재계약"), ("FA", "FA"),
               ("외국인", "외국인"), ("아시아쿼터", "아시아쿼터"), ("연봉", "연봉")]
 _TEAM_KEYS = {k: k for k in B.KBO_TEAMS} | {v[0].split()[1] if len(v[0].split()) > 1 else k: k for k, v in B.KBO_TEAMS.items()}
@@ -416,7 +425,7 @@ def parse_deal(title: str) -> dict | None:
         teams.remove("삼성")
     if not teams or not (m or kind == "트레이드"):
         return None
-    amt = re.sub(r"\s+", " ", m.group(0)).strip() if m else ""
+    amt = re.sub(r"\s+", " ", re.sub(r"[\'‘’\"“”]", "", m.group(0))).strip() if m else ""
     return {"teams": teams, "amount": amt, "kind": kind or "계약"}
 
 
@@ -433,9 +442,30 @@ def kbo_deals(prev: dict, items: list[dict], now: dt.datetime) -> dict:
                       "tier": it.get("tier") or O.tier(it["source"]) or "other", "date": (it["ts"] or now.isoformat())[:10]}
     for d in deals.values():      # 등급 표시 전에 쌓인 기록은 매체 이름으로 등급을 매김(목록에 없으면 기타)
         d.setdefault("tier", O.tier(d.get("source", "")) or "other")
+        d["amount"] = re.sub(r"[\'‘’\"“”]", "", d.get("amount", ""))   # 예전에 쌓인 "4년 '195억" 따옴표 정리
     cut = (now - dt.timedelta(days=B.KBO_DEAL_KEEP_D)).date().isoformat()
     keep = sorted((d for d in deals.values() if d["date"] >= cut), key=lambda d: d["date"], reverse=True)
-    return {"deals": keep}
+    return {"deals": same_deal_once(keep)}
+
+
+def _deal_money(d: dict) -> str:
+    """'4년 최대 55억'·'4년 총액 55억'·'4년 55억' → '55억' (같은 계약을 매체마다 다르게 쓴 것 묶기용)"""
+    m = re.findall(r"(\d+(?:\.\d+)?)\s*(억|만\s*달러)", d.get("amount", ""))
+    return "".join(m[-1]).replace(" ", "") if m else ""
+
+
+def same_deal_once(deals: list[dict], days: int = 14) -> list[dict]:
+    """같은 금액 + 겹치는 구단 + 14일 안 = 같은 계약 → 처음(가장 최근) 것만 (2026-12-21: 김호령 4년 55억이 6줄로 나오던 것).
+    표 아래 안내('같은 팀·같은 금액은 한 번만')와 맞춤. 금액이 없는 기사(트레이드 등)는 그대로 둠."""
+    out: list[dict] = []
+    for d in deals:
+        money = _deal_money(d)
+        dup = money and any(_deal_money(o) == money and set(o["teams"]) & set(d["teams"])
+                            and abs((dt.date.fromisoformat(o["date"]) - dt.date.fromisoformat(d["date"])).days) <= days
+                            for o in out)
+        if not dup:
+            out.append(d)
+    return out
 
 
 # ---------------------------------------------------------------- 순위 기록 (시즌 중 매일 쌓기)

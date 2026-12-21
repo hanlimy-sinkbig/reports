@@ -1053,7 +1053,7 @@ if(D.brief&&D.brief.length){document.getElementById('brief-card').style.display=
  document.getElementById('brief').innerHTML=D.brief.map(b=>`<li>${esc(b)}</li>`).join('');}
 function story(c,i){
  const l=c.lead, isNew=c.items.some(x=>x.new);
- const others=c.items.filter(x=>x.link!==l.link).slice(0,3);
+ const seen=new Set([l.source]), others=c.items.filter(x=>x.link!==l.link&&!seen.has(x.source)&&seen.add(x.source)).slice(0,3);   // 같은 매체는 한 번만(2026-12-21)
  return `<div class="story">${i!=null?`<span class="rank">${i+1}</span>`:''}${isNew?'<span class="new">NEW</span>':''}${flowBadge(c.flow)}
   <a href="${esc(l.link)}" target="_blank" rel="noopener">${esc(l.title)}</a>
   <div class="sub"><span class="pill">${esc(c.category)}</span>${tierB(l)}${esc(l.source)} · ${tm(l.published)}${c.n_sources>1?` · <b>${c.n_sources}개 매체</b>`:''}${c.entities.length?' · '+c.entities.map(esc).join(', '):''}</div>

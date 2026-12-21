@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import html
 import random
+import re
 import sys
 import time
 
@@ -35,8 +36,16 @@ RETRY_STATUS = {408, 425, 429, 500, 502, 503, 504}
 FAILS: list[str] = []          # 이번 실행에서 끝내 못 가져온 항목 (화면 표시용)
 
 
+# 오류 메시지에 든 요청 주소의 인증키(serviceKey=… 등)를 가림 — 공개 저장소라 Actions 로그를 누구나 볼 수 있음 (2026-12-21)
+_SECRET_Q = re.compile(r"((?:service|crtfc_|api_?|access_)?key|token|apikey)=[^&\s)'\"]+", re.I)
+
+
+def redact(msg) -> str:
+    return _SECRET_Q.sub(r"\1=***", str(msg))
+
+
 def _log(msg: str) -> None:
-    print(f"[retry] {msg}", file=sys.stderr, flush=True)
+    print(f"[retry] {redact(msg)}", file=sys.stderr, flush=True)
 
 
 def _status(err: Exception) -> int | None:

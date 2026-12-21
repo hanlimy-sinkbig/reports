@@ -222,6 +222,8 @@ def load_prices(now: dt.datetime, out: Path, demo: bool) -> None:
             (out / "prices_sample.json").write_text(json.dumps({"keys": list(rows[0]), "rows": rows[:3], "n": len(rows)},
                                                                ensure_ascii=False, indent=1), encoding="utf-8")
             PRICES = P.analyze(rows, M.DISHES)
+            (out / PRICE_CACHE).write_text(json.dumps({"fetched": now.date().isoformat(), "prices": PRICES},
+                                                      ensure_ascii=False), encoding="utf-8")
         PRICE_STATE = "ok"
         PRICE_BOOST = P.boost(PRICES)
         PRICE_FROM = now.date()
@@ -229,8 +231,34 @@ def load_prices(now: dt.datetime, out: Path, demo: bool) -> None:
         log(f"농산물 가격: 품목 {PRICES['n_items']}개 · 싼 재료 {len(PRICES['cheap'])}개 · 가중 메뉴 {len(PRICE_BOOST)}개")
     except Exception as e:  # noqa: BLE001
         PRICE_STATE = "fail"
-        log(f"농산물 가격 실패: {e}")
-        NR.fail("농산물 가격(KAMIS)", e)
+        log(f"농산물 가격 실패: {NR.redact(e)}")
+        if not use_price_cache(now, out):
+            NR.fail("농산물 가격(KAMIS)", e)
+
+
+PRICE_CACHE = "prices_last.json"   # 마지막으로 받은 가격 분석 결과
+PRICE_CACHE_DAYS = 7
+
+
+def use_price_cache(now: dt.datetime, out: Path) -> bool:
+    """KAMIS 가 안 될 때 7일 안에 받은 지난 가격으로 대신 (2026-12-21: 12/19~21 사흘 연속 접속 실패로 '싼 재료'가 비었음).
+    싼 재료 가중은 그 가격을 받은 날부터 BOOST_DAYS 동안만(원래와 같음). 화면에는 'n일 전 가격'으로 표시."""
+    global PRICES, PRICE_STATE, PRICE_BOOST, PRICE_FROM, PRICE_TO
+    try:
+        c = json.loads((out / PRICE_CACHE).read_text(encoding="utf-8"))
+        got = dt.date.fromisoformat(c["fetched"])
+        age = (now.date() - got).days
+        if not (0 < age <= PRICE_CACHE_DAYS) or not c.get("prices"):
+            return False
+    except Exception:  # noqa: BLE001
+        return False
+    PRICES = dict(c["prices"], stale_days=age)
+    PRICE_STATE = "ok"
+    PRICE_BOOST = P.boost(PRICES)
+    PRICE_FROM = got
+    PRICE_TO = got + dt.timedelta(days=P.BOOST_DAYS)
+    log(f"농산물 가격: 오늘은 못 받아 {age}일 전({got}) 가격으로 대신")
+    return True
 
 
 def week_mix(today: dt.date, weeks: int = 6) -> list[dict]:
@@ -731,7 +759,7 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
 // 이번 주 싼 재료
 (function(){const el=document.getElementById('cheap'),PR=D.prices;
  if(D.pricestate!=='ok'||!PR){el.innerHTML=`<p class="muted">${D.pricestate==='fail'?'<b>데이터 없음</b> — 오늘은 농산물 가격을 가져오지 못해 가격 없이 추천했습니다.':'농산물 가격(KAMIS) 인증키가 연결되면 1개월 전보다 싸진 재료와 그 재료로 만드는 메뉴를 보여 줍니다.'}</p>`;return;}
- document.getElementById('pdate').textContent=PR.date?`(${PR.date} 소매가 기준)`:'';
+ document.getElementById('pdate').textContent=(PR.date?`(${PR.date} 소매가 기준)`:'')+(PR.stale_days?` · 오늘 가격을 못 받아 ${PR.stale_days}일 전 자료`:'');
  const pct=v=>v==null?'':(v>0?'+':'')+v+'%', won=v=>Math.round(v).toLocaleString()+'원';
  const row=(x,up)=>`<div class="pr"><b>${esc(x.item)}${x.kind&&x.kind!==x.item?` <span class="u">${esc(x.kind)}</span>`:''}</b>
   <span class="u">${won(x.p0)}${x.unit?' / '+esc(x.unit):''}</span><span class="c ${up?'up2':'dn2'}">${pct(x.base)}</span>
@@ -739,7 +767,7 @@ document.getElementById('alltog').onclick=()=>{const b=document.getElementById('
   ${!up&&x.dishes.length?`<div class="ds">${x.dishes.slice(0,6).map(i=>`<button class="dish m0" data-i="${i}" data-m="0">${esc(D.dishes[i].n)}</button>`).join('')}${x.n_dishes>6?`<span class="muted">외 ${x.n_dishes-6}개${x.staple?' · 자주 쓰는 재료라 식단 가중은 안 함':''}</span>`:''}</div>`:''}</div>`;
  const SHOW=4, ch=PR.cheap.map(x=>row(x,false));   // 첫 화면에는 가장 많이 싸진 4개만 (비싸진 재료 목록은 2026-12 삭제)
  el.innerHTML=(ch.length?ch.slice(0,SHOW).join('')+(ch.length>SHOW?`<details class="morepr"><summary>나머지 ${ch.length-SHOW}개 더 보기</summary>${ch.slice(SHOW).join('')}</details>`:''):'<p class="muted">1개월 전보다 싸진 재료가 없습니다.</p>')+
-  `<p class="mixnote">싼 재료가 든 메뉴는 오늘부터 ${D.boostdays}일 동안 식단에 더 자주 나옵니다(재료 하나당 1.3배). 퍼센트는 1개월 전 대비 소매가 · 출처: 한국농수산식품유통공사 KAMIS(공공데이터포털)</p>`;
+  `<p class="mixnote">싼 재료가 든 메뉴는 ${PR.stale_days?'가격을 받은 날':'오늘'}부터 ${D.boostdays}일 동안 식단에 더 자주 나옵니다(재료 하나당 1.3배). 퍼센트는 1개월 전 대비 소매가 · 출처: 한국농수산식품유통공사 KAMIS(공공데이터포털)</p>`;
 })();
 // 주간 식사 균형
 (function(){const el=document.getElementById('mix'),W=D.mix||[];

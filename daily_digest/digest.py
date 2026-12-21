@@ -18,6 +18,7 @@ import datetime as dt
 import html
 import json
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -50,6 +51,28 @@ else location.replace("../#{name}");
 </script></head><body style="font-family:-apple-system,sans-serif;padding:24px">
 <a href="../#{name}">리포트로 이동</a></body></html>
 """
+
+
+_TOPLINKS = re.compile(r'<span class="toplinks">.*?</span>', re.S)
+ARCH_LINKS = '<span class="toplinks"> · <a href="./">지난 리포트</a> · <a href="../">최신</a></span>'
+_OLD_LINKS = re.compile(r'<a href="latest\.pdf">PDF</a> · <a href="archive/">(지난 [^<]*)</a>')   # 2026-12-10 전 페이지(span 없음)
+
+
+def fix_archive_links(d: Path) -> int:
+    """지난 리포트(archive/날짜.html)의 제목 아래 'PDF · 지난 리포트' 링크 고치기 (2026-12-21).
+    오늘 페이지 기준 상대 주소(latest.pdf·archive/)를 그대로 복사해, 지난 리포트를 따로 열면 두 링크 모두 404 였음.
+    → '지난 리포트(목록) · 최신' 으로 바꿈(그날 PDF 는 보관하지 않아 PDF 링크는 뺌). 이미 고친 파일은 건드리지 않음."""
+    n = 0
+    for p in (d / "archive").glob("*.html"):
+        if p.name == "index.html":
+            continue
+        s = p.read_text(encoding="utf-8")
+        t = _TOPLINKS.sub(ARCH_LINKS, s, count=1)
+        t = _OLD_LINKS.sub(r'<a href="./">\1</a> · <a href="../">최신</a>', t, count=1)
+        if t != s:
+            p.write_text(t, encoding="utf-8")
+            n += 1
+    return n
 
 
 def redirect_url(url: str, label: str) -> str:
@@ -258,7 +281,9 @@ def main(argv=None):
             m["status"] = "success"
         meta[name] = m
         idx.write_text(redirect_tab(name), encoding="utf-8")
-        print(f"{name:24s} {'새 페이지' if fresh else '이전 페이지 유지':10s} {outcome or '-'}")
+        fixed = fix_archive_links(d)
+        print(f"{name:24s} {'새 페이지' if fresh else '이전 페이지 유지':10s} {outcome or '-'}"
+              + (f" · 지난 리포트 링크 {fixed}개 고침" if fixed else ""))
 
     for old, url in MOVED.items():
         d = site / old

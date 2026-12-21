@@ -348,7 +348,7 @@ __DEMO__
   <div class="card"><h3>영재학교 경쟁률 추이</h3><div id="gifted" class="chart" style="height:240px"></div>
    <table id="gifted-tbl"></table></div>
   <div class="card"><h3>서울 과학고</h3><table id="sci"></table><p class="note" id="sci-note"></p></div>
-  <div class="card"><h3>자사고 경쟁률 (2026학년도)</h3><table id="jsg"></table>
+  <div class="card"><h3>자사고 경쟁률 (2027학년도)</h3><table id="jsg"></table>
    <p class="note">5등급제에서 내신 1등급(상위 10%) 확보가 어렵다는 인식으로 학군지 자사고 지원이 줄고, 대형 일반고·외고·국제고로 분산되는 흐름입니다.</p></div>
  </div>
 </section>

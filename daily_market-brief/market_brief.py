@@ -702,8 +702,41 @@ def treemap_payload(universe: dict, hist: dict, caps: dict, root: str) -> dict:
             "colors": colors, "texts": texts}
 
 
-def market_summary(idx_rows: list[dict], us_sec: list[dict], kr_sec: list[dict]) -> list[str]:
+def md(day: str) -> str:
+    """2026-12-30 → 12/30"""
+    return day[5:].replace("-", "/")
+
+
+def asof_check(hist: dict, stocks: list[str]) -> dict:
+    """지수와 종목·섹터 ETF 의 실제 마지막 거래일 비교 (2026-12-31).
+    야후가 지수는 새 종가를 주면서 개별 종목은 하루 전까지만 주는 날이 있어, 상단 기준일(지수)만 보면
+    전날 등락률을 오늘 것으로 착각하게 됨 → 묶음마다 가장 많은 날짜(day)를 적고 지수와 다르면 warn 에 담는다."""
+    last = lambda t: hist[t].index[-1].strftime("%Y-%m-%d")  # noqa: E731
+    groups = [("us_stock", "미국 종목", "^IXIC", "나스닥", [t for t in stocks if info(t)[3] == "US"]),
+              ("us_etf", "미국 섹터 ETF", "^IXIC", "나스닥", list(US_SECTOR_ETF)),
+              ("kr_stock", "한국 종목", "^KS11", "코스피", [t for t in stocks if info(t)[3] == "KR"])]
+    out: dict = {"groups": {}, "warn": []}
+    for key, label, idx, idx_name, tickers in groups:
+        days = [last(t) for t in tickers if t in hist]
+        if not days:
+            continue
+        day = max(set(days), key=lambda d: (days.count(d), d))
+        ref = last(idx) if idx in hist else None
+        off = ref is not None and day != ref
+        out["groups"][key] = {"label": label, "day": day, "n": len(days), "off": off}
+        if off:
+            out["warn"].append(f"{label} 시세는 <b>{md(day)}</b> 종가입니다. {idx_name} 지수({md(ref)})와 날짜가 다릅니다.")
+        odd = sorted({d for d in days if d != day})
+        if odd:
+            out["warn"].append(f"{label} {len(days)}개 중 {sum(d != day for d in days)}개는 "
+                               f"{'·'.join(md(d) for d in odd)} 종가로, 나머지({md(day)})와 날짜가 다릅니다.")
+    return out
+
+
+def market_summary(idx_rows: list[dict], us_sec: list[dict], kr_sec: list[dict], asof: dict | None = None) -> list[str]:
     s = []
+    # 지수와 날짜가 다른 묶음은 문장 끝에 실제 날짜를 붙임
+    note = lambda k: (f" <b>({md(g['day'])} 기준)</b>" if (g := ((asof or {}).get("groups") or {}).get(k)) and g["off"] else "")  # noqa: E731
     m = {r["ticker"]: r for r in idx_rows}
     if "^IXIC" in m and m["^IXIC"]["r1"] is not None:
         r = m["^IXIC"]
@@ -715,10 +748,10 @@ def market_summary(idx_rows: list[dict], us_sec: list[dict], kr_sec: list[dict])
     if us_sec:
         up = sum(1 for x in us_sec if x["r1"] > 0)
         s.append(f"미국 11개 섹터 중 {up}개 상승 — 최강 <b>{us_sec[0]['sector']}</b>({us_sec[0]['r1']:+.2f}%), "
-                 f"최약 <b>{us_sec[-1]['sector']}</b>({us_sec[-1]['r1']:+.2f}%).")
+                 f"최약 <b>{us_sec[-1]['sector']}</b>({us_sec[-1]['r1']:+.2f}%)." + note("us_etf"))
     if kr_sec:
         s.append(f"국내 대형주 업종은 <b>{kr_sec[0]['sector']}</b>({kr_sec[0]['r1']:+.2f}%)이 가장 강했고 "
-                 f"<b>{kr_sec[-1]['sector']}</b>({kr_sec[-1]['r1']:+.2f}%)이 가장 약했습니다.")
+                 f"<b>{kr_sec[-1]['sector']}</b>({kr_sec[-1]['r1']:+.2f}%)이 가장 약했습니다." + note("kr_stock"))
     for t, label in (("^VIX", "VIX"), ("KRW=X", "원/달러")):
         if t in m and m[t]["r1"] is not None:
             s.append(f"{label} {m[t]['close']:,.2f} ({m[t]['r1']:+.2f}%)")
@@ -828,10 +861,13 @@ def build(source, top_n: int = 3, watch: list[str] | None = None, news_on: bool 
 
     asof_us = hist["^IXIC"].index[-1].strftime("%Y-%m-%d") if "^IXIC" in hist else "-"
     asof_kr = hist["^KS11"].index[-1].strftime("%Y-%m-%d") if "^KS11" in hist else "-"
+    asof = asof_check(hist, stocks)
+    for w in asof["warn"]:
+        log("기준일 다름: " + re.sub(r"</?b>", "", w))
     return clean({
         "generated": dt.datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"),
-        "asof_us": asof_us, "asof_kr": asof_kr, "demo": demo,
-        "summary": market_summary(idx_rows, us_etf, kr_sec),
+        "asof_us": asof_us, "asof_kr": asof_kr, "asof": asof, "demo": demo,
+        "summary": market_summary(idx_rows, us_etf, kr_sec, asof),
         "indices": idx_rows, "main_charts": main_charts,
         "us_etf": us_etf, "kr_sector": kr_sec, "us_sector_w": us_sec_w, "treemaps": treemaps,
         "key_stocks": key_stocks, "sector_periods": sector_periods,
@@ -924,6 +960,9 @@ body{margin:0;background:var(--surface-0);color:var(--text-primary);
 header h1{font-size:24px;margin:0 0 4px;letter-spacing:-.3px}
 header .meta{color:var(--text-secondary);font-size:13px}
 .demo-banner{background:#fff4d6;color:#5a4300;border:1px solid #f0d27a;padding:10px 14px;border-radius:10px;margin:14px 0;font-size:14px}
+.asof-warn{background:#fff4d6;color:#5a4300;border:1px solid #f0d27a;padding:10px 14px;border-radius:10px;margin:14px 0;font-size:14px}
+.asof-warn ul{margin:4px 0 0;padding-left:18px}
+.asof-day{white-space:nowrap;font-size:12.5px;font-weight:400;color:var(--text-muted)}.asof-day.off{color:var(--s4);font-weight:650}
 nav{position:sticky;top:0;z-index:5;background:var(--surface-0);padding:10px 0;margin:8px 0 6px;
   display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border)}
 nav a{white-space:nowrap;text-decoration:none;color:var(--text-secondary);font-size:13px;padding:6px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface-1)}
@@ -1006,9 +1045,9 @@ footer{margin-top:40px;color:var(--text-muted);font-size:12px}
 <div class="wrap">
 <header>
   <h1>모닝 마켓 브리핑</h1>
-  <div class="meta">생성 __GENERATED__ · 미국 기준일 __ASOF_US__ · 한국 기준일 __ASOF_KR__ · 색상: <span class="up">상승=빨강</span> / <span class="down">하락=파랑</span></div>
+  <div class="meta">생성 __GENERATED__ · 지수 기준일 미국 __ASOF_US__, 한국 __ASOF_KR____ASOF_GROUPS__ · 색상: <span class="up">상승=빨강</span> / <span class="down">하락=파랑</span></div>
 </header>
-__DEMO__
+__DEMO____ASOF_WARN__
 <nav>
   <a href="#s1">① 지수</a><a href="#sn">② 시장 뉴스</a><a href="#s2">③ 섹터 히트맵</a>
   <a href="#s3">④ 주요 종목</a><a href="#s6">⑤ 주요 공시</a><a href="#s7">⑥ 용어 정리</a>
@@ -1033,12 +1072,12 @@ __DEMO__
 <section id="s2">
   <h2><span class="num">③</span>주요 섹터별 히트맵</h2>
   <div class="grid g2">
-    <div class="card"><h3>미국 대형주 (S&amp;P 섹터별, 면적=시가총액)</h3><div id="tm-US" class="chart tm"></div></div>
-    <div class="card"><h3>코스피 대형주 (업종별, 면적=시가총액)</h3><div id="tm-KR" class="chart tm"></div></div>
-    <div class="card"><h3>미국 섹터 ETF 전일 등락</h3><div id="bar-US" class="chart bar"></div></div>
-    <div class="card"><h3>국내 업종(대형주 시총가중) 전일 등락</h3><div id="bar-KR" class="chart bar"></div></div>
-    <div class="card"><h3>미국 섹터 기간별 강도 <span class="muted">— 1개월 순</span></h3><div class="tbl-wrap" id="sp-US"></div></div>
-    <div class="card"><h3>국내 업종 기간별 강도 <span class="muted">— 1개월 순</span></h3><div class="tbl-wrap" id="sp-KR"></div></div>
+    <div class="card"><h3>미국 대형주 (S&amp;P 섹터별, 면적=시가총액) <span class="asof-day" data-g="us_stock"></span></h3><div id="tm-US" class="chart tm"></div></div>
+    <div class="card"><h3>코스피 대형주 (업종별, 면적=시가총액) <span class="asof-day" data-g="kr_stock"></span></h3><div id="tm-KR" class="chart tm"></div></div>
+    <div class="card"><h3>미국 섹터 ETF 전일 등락 <span class="asof-day" data-g="us_etf"></span></h3><div id="bar-US" class="chart bar"></div></div>
+    <div class="card"><h3>국내 업종(대형주 시총가중) 전일 등락 <span class="asof-day" data-g="kr_stock"></span></h3><div id="bar-KR" class="chart bar"></div></div>
+    <div class="card"><h3>미국 섹터 기간별 강도 <span class="muted">— 1개월 순</span> <span class="asof-day" data-g="us_etf"></span></h3><div class="tbl-wrap" id="sp-US"></div></div>
+    <div class="card"><h3>국내 업종 기간별 강도 <span class="muted">— 1개월 순</span> <span class="asof-day" data-g="kr_stock"></span></h3><div class="tbl-wrap" id="sp-KR"></div></div>
   </div>
   <p class="legend-note">히트맵 색: 진한 빨강 = 큰 상승, 회색 = 보합, 진한 파랑 = 큰 하락 (±3%에서 최대 농도). 타일에 마우스를 올리면 수치가 표시됩니다.</p>
 </section>
@@ -1153,6 +1192,9 @@ Object.entries(D.main_charts).forEach(([t,p],i)=>{
 });
 
 // ---------- ② 섹터 히트맵 ----------
+const mdOf = d => (d||'').slice(5).replace('-','/');
+document.querySelectorAll('.asof-day').forEach(el=>{const g=((D.asof||{}).groups||{})[el.dataset.g];   // 실제 종가 날짜
+  if(!g) return; el.textContent=mdOf(g.day)+' 종가'; el.classList.toggle('off',!!g.off);});
 ['US','KR'].forEach(m=>{
   const t = D.treemaps[m];
   Plotly.newPlot(`tm-${m}`, [{
@@ -1213,7 +1255,7 @@ D.key_stocks.forEach((k,i)=>{
   div.innerHTML = `
     <div class="stock-head"><h3 style="margin:0">${flag} ${esc(k.name)}</h3>
       <span class="pill">${esc(k.ticker)}</span><span class="pill">${esc(k.sector)}</span>
-      <span class="px ${cls(k.stats.r1)}">${fmt(k.stats.close)} &nbsp;${sgn(k.stats.r1)}</span><span class="muted">거래량 ${fmt(k.stats.vr,1)}배</span></div>
+      <span class="px ${cls(k.stats.r1)}">${fmt(k.stats.close)} &nbsp;${sgn(k.stats.r1)}</span><span class="muted">${mdOf(k.chart.x.at(-1))} 종가 · 거래량 ${fmt(k.stats.vr,1)}배</span></div>
     <div class="grid g2 sgrid">
       <div><div id="sc-${i}" class="chart sm"></div></div>
       <div>
@@ -1274,6 +1316,10 @@ def render(data: dict) -> str:
     demo = ('<div class="demo-banner"><b>데모 모드</b> — 인터넷 없이 만든 <b>가상 데이터</b>입니다. '
             '실제 시세·뉴스가 아니며 레이아웃 확인용입니다. 실제 브리핑은 --demo 없이 실행하세요.</div>'
             if data.get("demo") else "")
+    asof = data.get("asof") or {}
+    groups = "".join(f" · {html.escape(g['label'])} {md(g['day'])}" for g in (asof.get("groups") or {}).values())
+    warn = ('<div class="asof-warn"><b>⚠ 시세 날짜가 섞여 있습니다</b><ul>'
+            + "".join(f"<li>{w}</li>" for w in asof["warn"]) + "</ul></div>") if asof.get("warn") else ""
     payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return (HTML_TEMPLATE
             .replace("__DATA__", payload)
@@ -1281,6 +1327,8 @@ def render(data: dict) -> str:
             .replace("__GLOSSARY__", G.render_html())
             .replace("__DATE__", data["generated"][:10])
             .replace("__GENERATED__", html.escape(data["generated"]))
+            .replace("__ASOF_WARN__", warn)
+            .replace("__ASOF_GROUPS__", groups)
             .replace("__ASOF_US__", data["asof_us"])
             .replace("__ASOF_KR__", data["asof_kr"]))
 
